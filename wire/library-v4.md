@@ -614,7 +614,8 @@ name den-core returns. The retired v3 operation names are invalid requests; curr
   `unverified` epochs (§9, v3 §6); `decide` (v3 §6);
   `settle_v4`: outcome + built-from value + entry → the entry, or nothing; `delivery_write`: delivery document + every
   settle and intent of one write → the document, or `too_large`; `lease` (v3 §6).
-- `write_back_v4`: held documents, delivery documents and kept writes + the new log → the writes to send (§11).
+- §11's write-back has no op of its own: a client merges each held document with `doc_merge` and re-applies its kept
+  writes with `apply_write`.
 
 ## 15. Vectors the implementation MUST pin
 
