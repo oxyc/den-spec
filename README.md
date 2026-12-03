@@ -76,6 +76,10 @@ tests, so a client that drifts from the spec fails its build rather than corrupt
   [`vectors/read-resources-v1.json`](vectors/read-resources-v1.json): configured addon capabilities, catalogs,
   generic metadata/videos, sources, external actions and subtitles projected through stable namespaced identities
   into a provider-neutral client contract. Validate with `python3 tools/validate_read_resources.py`.
+- [`wire/activity-events-v1.md`](wire/activity-events-v1.md) and
+  [`vectors/activity-events-v1.json`](vectors/activity-events-v1.json): opt-in, profile-scoped play, progress and
+  library activity delivery to addon event resources, including origin-only capture, bounded offline retry,
+  possible duplicates and the forced-update boundary. Validate with `python3 tools/validate_activity_events.py`.
 - [`wire/hearth-jobs-v1.md`](wire/hearth-jobs-v1.md) and
   [`vectors/hearth-jobs-v1.json`](vectors/hearth-jobs-v1.json): durable provider-neutral preparation jobs owned by
   Hearth, including idempotent commands, one-time legacy queue conversion, the coordinated no-dual-scheduler
