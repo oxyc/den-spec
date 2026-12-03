@@ -341,6 +341,19 @@ The plaintext is exactly:
 {"binding":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","completed":false,"durationSeconds":2400,"endedAt":1790000400000,"episode":3,"expiresAt":1790605200000,"generation":3,"household":"00000000000000000000000000000001","id":"94619420c64002287a3ad7ecad5dfa6b","kid":"3a37dd6f422e1a735b8a9f7f8b377e12","positionSeconds":2310,"route":"d4b68422b2b00134a42a7a585c60a5ea","season":2,"title":{"id":1399,"type":"tv"},"v":2}
 ```
 
+That numeric TMDB plaintext remains the authoritative legacy shape before content-identity-v1 activation. In an
+activated identity-v1 household the plaintext instead is exactly the common routed members plus
+`identityVersion: 1` and the namespaced `video` identity; `title`, `season` and `episode` are absent:
+
+```json
+{"binding":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","completed":true,"durationSeconds":100,"endedAt":1790000500000,"expiresAt":1790605300000,"generation":3,"household":"00000000000000000000000000000001","id":"a4619420c64002287a3ad7ecad5dfa6b","identityVersion":1,"kid":"3a37dd6f422e1a735b8a9f7f8b377e12","positionSeconds":100,"route":"d4b68422b2b00134a42a7a585c60a5ea","v":2,"video":{"content":{"id":"news","namespace":"addon:44444444444444444444444444444444","type":"tv"},"id":"news-live"}}
+```
+
+The identity shape is bounded to 1,792 JCS UTF-8 bytes. Its nested content and video validation and canonical key
+derivation are content-identity-v1 §2–§4. Legacy plaintext is accepted only while the household's identity cutover
+is not active; after activation it is a terminal wrong-version rejection. Conversely, the identity plaintext is
+not interpreted as a legacy receipt before activation. This is the explicit one-time cutover, not dual writing.
+
 The AAD and plaintext route members MUST be equal to one another and to the requested lane/envelope. Receipt fields
 otherwise retain v1 §3's exact types and ranges: movie omits season/episode; episode has both; position is within a
 positive duration; terminal evidence alone sets `completed`; `endedAt` is receipt of last player evidence; and
@@ -354,10 +367,14 @@ expired entry. Rejection never probes another profile.
 
 ## 8. Apply, replay and newer progress
 
-An accepted receipt becomes the same ordinary library-v4 progress operation v1 defines, but against the route's
-current activity library after any proven same-profile rebind. Its stamp is `[endedAt, 0, device]`, seconds is
-`positionSeconds`, and value is 1 when completed or `positionSeconds / durationSeconds` otherwise. The route's
-profile-scoped `set:playback-receipts-applied[id]` record is written at the application time.
+An accepted legacy receipt becomes the same ordinary library-v4 progress operation v1 defines. An accepted
+identity receipt becomes the corresponding format-6 video operation against the exact `video:<v1 key>` document.
+Both target the route's current activity library after any proven same-profile rebind. The progress stamp is
+`[endedAt, 0, device]`, seconds is `positionSeconds`, and value is 1 when completed or
+`positionSeconds / durationSeconds` otherwise. A completed receipt is a finish-by-playing operation: in addition
+to progress 1 it writes the visible Den play `plays["0"] = endedAt` for receipt viewing 0 (subject to the ordinary
+register merge). Progress alone is not a completed-watch result. The route's profile-scoped
+`set:playback-receipts-applied[id]` record is written at the application time.
 
 Progress and replay record MUST become durable atomically and MUST be read back before ACK. Den #719 remains the
 native Apple atomicity blocker; v2 does not weaken it. Library merge means a progress write after `endedAt` wins.

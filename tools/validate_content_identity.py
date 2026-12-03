@@ -37,6 +37,10 @@ def video_valid(value):
             and 0 < len(value["id"].encode()) <= 512)
 
 
+def group_valid(value):
+    return video_valid(value)
+
+
 def migrate(legacy):
     content = {"namespace": "tmdb", "type": legacy["type"], "id": str(legacy["id"])}
     video_id = ("movie" if legacy["type"] == "movie"
@@ -57,10 +61,52 @@ def progress_valid(value):
             and type(value["seconds"]) is int and value["seconds"] >= 0)
 
 
-def video_document(video, progress):
+def video_document(video, progress, group=None):
     assert video_valid(video) and progress_valid(progress)
-    return {"format": 6, "kind": "video", "video": video,
-            "register": {"progress": progress, "imported": False, "plays": {}, "cleared": None}}
+    result = {"format": 6, "kind": "video", "video": video,
+              "register": {"progress": progress, "imported": False, "plays": {}, "cleared": None}}
+    if group is not None:
+        assert group_valid(group) and group["content"] == video["content"]
+        result["group"] = group
+    return result
+
+
+def merge_reset(a, b):
+    assert a is None or stamp_valid(a)
+    assert b is None or stamp_valid(b)
+    if a is None:
+        return b
+    if b is None:
+        return a
+    return max(a, b)
+
+
+def content_reset_document(content, at):
+    assert content_valid(content) and stamp_valid(at)
+    return {"format": 6, "kind": "title", "content": content, "videosReset": at}
+
+
+def group_reset_document(group, at):
+    assert group_valid(group) and stamp_valid(at)
+    return {"format": 6, "kind": "video-group", "group": group, "videosReset": at}
+
+
+def visible_video_state(video_document_value, title_document, group_document=None):
+    """Derive a video against independent covering resets, including a stale row first seen after reset."""
+    assert video_document_value["kind"] == "video" and title_document["kind"] == "title"
+    assert video_document_value["video"]["content"] == title_document["content"]
+    reset = title_document.get("videosReset")
+    if group_document is not None:
+        assert video_document_value.get("group") == group_document["group"]
+        reset = merge_reset(reset, group_document.get("videosReset"))
+    register = video_document_value["register"]
+    progress = register.get("progress")
+    if reset is not None and progress is not None and progress["at"] <= reset:
+        progress = None
+    plays = dict(register.get("plays", {}))
+    if reset is not None:
+        plays = {viewing: watched_at for viewing, watched_at in plays.items() if watched_at > reset[0]}
+    return {"progress": progress, "plays": plays, "watched": bool(plays)}
 
 
 def operation(case):
@@ -69,7 +115,7 @@ def operation(case):
         return {"format": 6, "kind": "title", "content": case["content"],
                 "status": {"value": "watchlist", "at": case["at"]}}
     if case["operation"] == "progress":
-        return video_document(case["video"], case["progress"])
+        return video_document(case["video"], case["progress"], case.get("group"))
     receipt = case["receipt"]
     required = {"v", "identityVersion", "household", "route", "binding", "generation", "kid", "id",
                 "video", "positionSeconds", "durationSeconds", "completed", "endedAt", "expiresAt"}
@@ -117,6 +163,9 @@ def main():
     for case in vectors["videoCases"]:
         assert video_valid(case["identity"]), case["name"]
         assert key("v1:", case["identity"]) == case["key"], case["name"]
+    for case in vectors["groupCases"]:
+        assert group_valid(case["identity"]), case["name"]
+        assert key("g1:", case["identity"]) == case["key"], case["name"]
     assert len({case["key"] for case in vectors["contentCases"]}) == len(vectors["contentCases"])
     for case in vectors["migrationCases"]:
         assert migrate(case["legacy"]) == (case["content"], case["video"]), case["name"]
@@ -127,6 +176,16 @@ def main():
     for case in vectors["mergeCases"]:
         assert merge_progress(case["a"], case["b"]) == case["expected"], case["name"]
         assert merge_progress(case["b"], case["a"]) == case["expected"], case["name"]
+    for case in vectors["resetWriteCases"]:
+        actual = (content_reset_document(case["content"], case["at"])
+                  if case["scope"] == "content" else group_reset_document(case["group"], case["at"]))
+        assert actual == case["expected"], case["name"]
+    for case in vectors["resetMergeCases"]:
+        assert merge_reset(case["a"], case["b"]) == case["expected"], case["name"]
+        assert merge_reset(case["b"], case["a"]) == case["expected"], case["name"]
+    for case in vectors["resetDerivationCases"]:
+        actual = visible_video_state(case["videoDocument"], case["titleDocument"], case.get("groupDocument"))
+        assert actual == case["expected"], case["name"]
     for case in vectors["trackerCases"]:
         assert tracker(case) == case["outcome"], case["name"]
     for case in vectors["maturityCases"]:

@@ -33,6 +33,30 @@ class ContentIdentityVectorsTests(unittest.TestCase):
         case = {"legacy": "movie:550"}
         self.assertEqual(identity.approval_key(case), identity.approval_key(copy.deepcopy(case)))
 
+    def test_covering_resets_hide_offline_video_state_unknown_at_reset_time(self):
+        vectors = identity.json.loads(identity.VECTORS.read_text())
+        for case in vectors["resetDerivationCases"][:2]:
+            with self.subTest(case=case["name"]):
+                self.assertEqual(
+                    identity.visible_video_state(
+                        case["videoDocument"], case["titleDocument"], case.get("groupDocument")
+                    ),
+                    {"progress": None, "plays": {}, "watched": False},
+                )
+
+    def test_content_and_group_reset_merge_is_commutative_and_fresh_playback_survives(self):
+        vectors = identity.json.loads(identity.VECTORS.read_text())
+        merge = vectors["resetMergeCases"][0]
+        self.assertEqual(identity.merge_reset(merge["a"], merge["b"]), merge["expected"])
+        self.assertEqual(identity.merge_reset(merge["b"], merge["a"]), merge["expected"])
+        fresh = vectors["resetDerivationCases"][2]
+        self.assertEqual(
+            identity.visible_video_state(
+                fresh["videoDocument"], fresh["titleDocument"], fresh["groupDocument"]
+            ),
+            fresh["expected"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

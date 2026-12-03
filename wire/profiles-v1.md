@@ -367,7 +367,8 @@ policy waits for the owner PIN on a device already enforcing a policy.
 Each Kid may have one owner-managed document in the household control library. Its logical name is
 `kid-title-approvals:<kid-profile-id>` and its row key is
 `hex(HMAC-SHA256(macKey, UTF8(<logical name>)))`. It uses the same compressed library-v4 document framing as the
-directory and is deliberately separate from the Kid's activity log:
+directory and is deliberately separate from the Kid's activity log. Before the content-identity-v1 cutover its
+authoritative shape is the legacy format-4/schema-1 document:
 
 ```json
 {
@@ -382,11 +383,35 @@ directory and is deliberately separate from the Kid's activity log:
 }
 ```
 
+At an active content-identity-v1 cutover the same logical document instead has `format: 6`, `schema: 2`, and every
+approval key is the exact canonical `c1:` key for its namespaced content identity:
+
+```json
+{
+  "format": 6,
+  "kind": "kid-title-approvals",
+  "schema": 2,
+  "kid": "11112222333344445555666677778888",
+  "approvals": {
+    "c1:eyJpZCI6IjU1MCIsIm5hbWVzcGFjZSI6InRtZGIiLCJ0eXBlIjoibW92aWUifQ": {"value": "allow", "at": [1800000010000, 0, "a1b2c3d4e5f60718"]},
+    "c1:eyJpZCI6ImxvY2FsLTciLCJuYW1lc3BhY2UiOiJhZGRvbjoxMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMSIsInR5cGUiOiJtb3ZpZSJ9": {"value": "tombstone", "at": [1800000011000, 0, "a1b2c3d4e5f60718"]}
+  }
+}
+```
+
+The format-6 reader decodes the unpadded base64url suffix, requires JCS of exactly `{namespace,type,id}`, and
+re-encodes it to the identical complete key. A pattern match alone is insufficient. During the one-time cutover,
+each legacy `movie:<id>` or `tv:<id>` becomes the corresponding `tmdb` `c1:` key; its complete stamped value,
+including a tombstone and unknown entry members, is copied unchanged. Top-level extensions follow the existing
+unknown-set merge rule. If an idempotent replay meets an existing schema-2 destination entry, the ordinary
+per-entry merge below decides it. Schema 1 is authoritative only before activation and schema 2 only after it;
+clients never dual-write or indefinitely merge the two schemas.
+
 - `kid` is immutable, equals the profile id in the logical name, and MUST name a live directory entry whose role is
   `kid`. There is no approval document for Owner, adult or Visitor.
-- Approval keys are exactly `movie:<TMDB id>` or `tv:<TMDB id>`, with a positive uint32 id (`1..4294967295`) in
-  canonical decimal. This is the store's packed title identity bound. The key is stable across title metadata
-  changes and distinguishes a movie from a series with the same numeric id.
+- In schema 1, approval keys are exactly `movie:<TMDB id>` or `tv:<TMDB id>`, with a positive uint32 id
+  (`1..4294967295`) in canonical decimal. In schema 2 they are exact `c1:` keys. Both are stable across title
+  metadata changes and distinguish otherwise equal ids in different types or namespaces.
 - Each entry is a stamped `allow` or `tombstone`. Removing approval writes a fresh tombstone and retains the key;
   physical absence is only “no known decision” and cannot erase an allow learned from another replica. Merge takes
   the union of keys and, per key, the later stamp. On an equal-stamp value conflict, `tombstone` wins; otherwise the

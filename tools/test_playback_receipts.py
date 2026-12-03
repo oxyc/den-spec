@@ -69,6 +69,33 @@ class PlaybackReceiptV2Tests(unittest.TestCase):
             with self.subTest(field=field):
                 self.assertEqual(envelope["aad"][field], envelope["receipt"][field])
 
+    def test_namespaced_identity_receipt_is_authoritative_and_legacy_still_validates(self):
+        receipts.validate_envelope(self.vectors["envelope"])
+        receipts.validate_envelope(self.vectors["identityEnvelope"])
+        malformed = copy.deepcopy(self.vectors["identityEnvelope"])
+        malformed["receipt"]["title"] = {"type": "tv", "id": 1399}
+        malformed["receiptJcs"] = receipts.canonical_json(malformed["receipt"])
+        with self.assertRaisesRegex(ValueError, "invalid_receipt_fields"):
+            receipts.validate_envelope(malformed)
+
+    def test_completed_identity_receipt_writes_progress_and_a_watched_play(self):
+        fixture = self.vectors["identityApplication"]
+        applied = receipts.apply_identity_receipt(
+            self.vectors["identityEnvelope"]["receipt"], fixture["device"]
+        )
+        self.assertEqual(applied, fixture["expected"])
+        register = applied["videoDocument"]["register"]
+        self.assertEqual(register["progress"]["value"], 1)
+        self.assertEqual(register["plays"], {"0": self.vectors["identityEnvelope"]["receipt"]["endedAt"]})
+
+    def test_per_video_delivery_document_name_and_watch_entry_are_exact(self):
+        fixture = self.vectors["videoDelivery"]
+        receipts.validate_video_delivery_fixture(fixture)
+        malformed = copy.deepcopy(fixture)
+        malformed["document"]["entries"]["episode:1:1"] = malformed["document"]["entries"].pop("watch")
+        with self.assertRaisesRegex(ValueError, "invalid_delivery_document"):
+            receipts.validate_video_delivery_fixture(malformed)
+
     def test_drain_entry_exposes_exact_aad_key_and_receipt_id(self):
         response = self.vectors["drainResponse"]
         receipts.validate_drain_response(response)

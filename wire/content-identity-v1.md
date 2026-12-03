@@ -28,7 +28,12 @@ verbatim. A non-episodic addon item without a separate video id uses its content
 `movie`; existing episodes use `episode:<season>:<episode>`, with canonical non-negative decimal coordinates.
 Those two tokens are Den's deterministic legacy coordinates, not claimed TMDB video entity ids.
 
-The storage key is `c1:` (or `v1:`) followed by unpadded base64url of UTF-8 RFC 8785 JCS of the applicable object.
+A video group identity is exactly `{"content":<content identity>,"id":<group id>}`. It names a reset scope such as
+an addon's season or channel group without parsing the video's opaque id. Existing TMDB seasons use
+`season:<season>` with the same canonical coordinate. A grouped video document carries its group identity; its
+content MUST equal the video's content.
+
+The storage key is `c1:`, `v1:` or `g1:` followed by unpadded base64url of UTF-8 RFC 8785 JCS of the applicable object.
 Keys are never made by joining fields with punctuation. Identity objects reject missing or unknown members.
 
 ## 2. Addon authority lifecycle
@@ -64,8 +69,9 @@ delivery is not retried forever.
 ## 4. Format-6 records
 
 Format 6 uses library-v4's framing, bounds, stamps, CAS/write-back and unknown preservation. It replaces v4's
-numeric title/season layout with two logical documents; their logical names (and HMAC inputs) are exactly
-`title:<c1 key>` and `video:<v1 key>`. The identity carried by a document MUST reproduce the key in its name.
+numeric title/season layout with title, video-group and video logical documents. Their logical names (and HMAC
+inputs) are exactly `title:<c1 key>`, `group:<g1 key>` and `video:<v1 key>`. The identity carried by a document MUST
+reproduce the key in its name.
 
 ```json
 {"format":6,"kind":"title","content":{"namespace":"addon:11111111111111111111111111111111","type":"movie","id":"local-7"},"status":{"value":"watchlist","at":[1790000000000,0,"a1b2c3d4e5f60718"]}}
@@ -73,24 +79,38 @@ numeric title/season layout with two logical documents; their logical names (and
 ```
 
 A title document has `format`, `kind`, `content`, and any of library-v4's title fields except `resume` and `watch`;
-those are video state. It merges those fields exactly as library-v4 §6. A video document has only `format`, `kind`,
-`video`, `register`, and optional `resets:{"content":<stamp|null>,"group":<stamp|null>}`. `register` is exactly a
-library-v4 episode register: `progress`, `imported`, `plays`, and `cleared` have the same shapes and merge rules.
-`resets` merge each member by later stamp, null lowest; derivation applies both as v4 applies `episodesReset` and
-`seasonReset`. Document unknowns use v4 §6, with the greatest reset stamp as the monotone newest stamp. Thus merges
-remain commutative, associative and idempotent. Progress/resume is `register.progress`; watched state comes from
-`plays`/`cleared`; a live or non-episodic video uses the same shape without invented season/episode coordinates.
+those are video state. It also has optional `videosReset`, the covering content reset. A video-group document is
+exactly `format`, `kind: "video-group"`, `group`, `videosReset` plus preserved unknowns. A video document has
+`format`, `kind`, `video`, `register`, optional `group`, and preserved unknowns. `register` is exactly a library-v4
+episode register: `progress`, `imported`, `plays`, and `cleared` have the same shapes and merge rules.
+
+`videosReset` merges by later stamp, null lowest, in both the title and group document. Deriving a video always
+reads the title's content reset and, when `group` is present, that exact group's reset; the later one covers the
+register exactly as library-v4 applies `episodesReset` and `seasonReset`. A content reset writes only the title
+document, and a group reset writes only the group document. It MUST NOT be expanded into the video documents known
+to the resetting device: a video row held offline or first discovered after the reset would otherwise carry no
+reset and could resurrect progress or a play. Merge keeps the covering documents independently, so such stale
+per-video state remains hidden in every arrival order. A fresh write issues past every covering reset it read.
+This preserves library-v4's series/season reset guarantee for opaque addon videos.
+
+Document unknowns use library-v4 §6, with `videosReset` as a monotone newest stamp for title/group documents.
+Merges remain commutative, associative and idempotent. Progress/resume is `register.progress`; watched state comes
+from `plays`/`cleared`; a live or non-episodic video uses the same shape without an invented group.
 
 Format-6 delivery documents keep library-v4 §9 fields and merge, replace `title` with `content`, and replace an
 episode target with `video`; their names are exactly `dlv:<provider>:<account>:<c1 key>` for title targets and
-`dlv:<provider>:<account>:<v1 key>` for video targets. No format-4 document accepts these
-fields, and a format-6 writer never writes a numeric title/season document.
+`dlv:<provider>:<account>:<v1 key>` for video targets. A per-video document contains the exact `content` and
+`video`, and its single target entry is keyed `watch`; the value retains library-v4's
+`[class, viewing, watchedAt, valueStamp, settleOrder, sending?]` shape. It never keys the entry by a parsed episode
+coordinate. No format-4 document accepts these fields, and a format-6 writer never writes a numeric title/season
+document.
 
 Playback-receipts-v2's routed envelope, AAD, HPKE domain, queue and replay rules stay v2. In an activated identity-v1
 household its §7 plaintext instead contains `identityVersion:1` and `video:<video identity>`, omits
 `title`/`season`/`episode`, and is allowed up to 1,792 JCS bytes; all other receipt members and checks are unchanged.
-The nested content is the receipt's content identity. Applying it writes that exact video document's `progress` and
-the replay row atomically under playback-receipts-v2 §8. A legacy plaintext is accepted only before activation.
+The nested content is the receipt's content identity. Applying it writes that exact video document and the replay
+row atomically under playback-receipts-v2 §8. A completed receipt writes progress 1 **and** the visible play for
+receipt viewing 0; progress alone is not completion. A legacy plaintext is accepted only before activation.
 
 The content identity keys saved/title state. The video identity keys resume, video selection, watched state,
 playback receipts and subtitle preference/selection.
@@ -123,8 +143,10 @@ set. The `active` record is the household activation marker. While `preparing`, 
 existing `409 migration_in_progress`; reads continue. Each generation-changing library rewrite converts title,
 video and delivery documents by §4, approvals by §5, and atomically raises that library's minimum to 6. Film
 `resume`/`watch` becomes its `movie` video register; each episode register becomes its derived episode video;
-`episodesReset` and `seasonReset` become the two reset members. All stamps, extensions, values, plays, progress,
-receipts and saved timestamps are copied exactly. Settings and addon authorities are not recreated.
+all stamps, extensions, values, plays, progress, receipts and saved timestamps are copied exactly. A legacy series
+`episodesReset` becomes the title document's
+covering `videosReset`; each `seasonReset` becomes its `group:<g1 key>` document's `videosReset`. Neither reset is
+copied into a finite set of video rows. Settings and addon authorities are not recreated.
 
 After every listed library is at minimum 6 and verifies its format-6 rows, one durable commit changes the marker to
 `active` and releases the mutation fence. A crash before any rewrite may abort; after the first rewrite recovery

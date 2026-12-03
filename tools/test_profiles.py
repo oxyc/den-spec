@@ -99,6 +99,34 @@ class ProfilesVectorsTests(unittest.TestCase):
         self.assertEqual(validate_profiles.merge_unknown_set(older, {"future": "old"}, newer, expected), expected)
         self.assertEqual(validate_profiles.merge_unknown_set(newer, expected, older, {"future": "old"}), expected)
 
+    def test_schema_2_namespaced_approvals_and_legacy_migration(self):
+        vectors = json.loads(validate_profiles.VECTORS.read_text())
+        directory = vectors["validDirectories"][0]["document"]
+        legacy = vectors["validApprovalDocuments"][0]
+        namespaced = vectors["validApprovalDocuments"][1]
+        validate_profiles.validate_approval(namespaced["document"], directory, namespaced["logicalName"])
+        migrated = validate_profiles.migrate_approval_document(legacy["document"])
+        self.assertEqual(migrated, vectors["approvalMigrationCases"][0]["expected"])
+        self.assertEqual(migrated, validate_profiles.migrate_approval_document(copy.deepcopy(legacy["document"])))
+        self.assertEqual(
+            migrated["approvals"]["c1:eyJpZCI6IjEzOTkiLCJuYW1lc3BhY2UiOiJ0bWRiIiwidHlwZSI6InR2In0"]["value"],
+            "tombstone",
+        )
+        replayed = validate_profiles.migrate_approval_document(
+            legacy["document"], vectors["approvalMigrationCases"][0]["replayDestination"]
+        )
+        movie = "c1:eyJpZCI6IjU1MCIsIm5hbWVzcGFjZSI6InRtZGIiLCJ0eXBlIjoibW92aWUifQ"
+        self.assertEqual(replayed["approvals"][movie], vectors["approvalMigrationCases"][0]["replayExpectedMovie"])
+
+    def test_schema_2_content_key_must_be_exact_canonical_identity(self):
+        vectors = json.loads(validate_profiles.VECTORS.read_text())
+        directory = vectors["validDirectories"][0]["document"]
+        fixture = copy.deepcopy(vectors["validApprovalDocuments"][1])
+        key = next(iter(fixture["document"]["approvals"]))
+        fixture["document"]["approvals"][key + "="] = fixture["document"]["approvals"].pop(key)
+        with self.assertRaisesRegex(ValueError, "invalid_content_key"):
+            validate_profiles.validate_approval(fixture["document"], directory, fixture["logicalName"])
+
     def test_directory_constructor_extensions_use_ecmascript_number_serialization(self):
         numbers = {
             "integerDouble": 1.0,

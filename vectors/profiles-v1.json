@@ -345,6 +345,22 @@
         },
         "futureDocumentFact": {"kept": true}
       }
+    },
+    {
+      "name": "schema 2 accepts namespaced TMDB and addon approvals",
+      "logicalName": "kid-title-approvals:11112222333344445555666677778888",
+      "document": {
+        "format": 6,
+        "kind": "kid-title-approvals",
+        "schema": 2,
+        "kid": "11112222333344445555666677778888",
+        "approvals": {
+          "c1:eyJpZCI6IjU1MCIsIm5hbWVzcGFjZSI6InRtZGIiLCJ0eXBlIjoibW92aWUifQ": {"value": "allow", "at": [1800000010000, 0, "a1b2c3d4e5f60718"], "futureEntryFact": "kept"},
+          "c1:eyJpZCI6IjEzOTkiLCJuYW1lc3BhY2UiOiJ0bWRiIiwidHlwZSI6InR2In0": {"value": "tombstone", "at": [1800000011000, 0, "0f1e2d3c4b5a6978"]},
+          "c1:eyJpZCI6ImxvY2FsLTciLCJuYW1lc3BhY2UiOiJhZGRvbjoxMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMSIsInR5cGUiOiJtb3ZpZSJ9": {"value": "allow", "at": [1800000012000, 0, "a1b2c3d4e5f60718"]}
+        },
+        "futureDocumentFact": {"kept": true}
+      }
     }
   ],
   "invalidApprovalDocuments": [
@@ -355,6 +371,25 @@
     {"name": "approval target must be a Kid", "logicalName": "kid-title-approvals:00112233445566778899aabbccddeeff", "mutate": {"path": "/kid", "value": "00112233445566778899aabbccddeeff"}, "error": "approval_not_kid"},
     {"name": "approval target must be live", "directoryMutate": {"path": "/profiles/11112222333344445555666677778888/deleted/value", "value": true}, "error": "approval_not_kid"},
     {"name": "approval value is allow or tombstone", "mutate": {"path": "/approvals/movie:550/value", "value": "deny"}, "error": "invalid_approval"}
+  ],
+  "approvalMigrationCases": [
+    {
+      "name": "legacy TMDB allows and tombstones migrate one-to-one with extensions",
+      "replayDestination": {"format":6,"kind":"kid-title-approvals","schema":2,"kid":"11112222333344445555666677778888","approvals":{"c1:eyJpZCI6IjU1MCIsIm5hbWVzcGFjZSI6InRtZGIiLCJ0eXBlIjoibW92aWUifQ":{"value":"tombstone","at":[1800000013000,0,"0f1e2d3c4b5a6978"],"futureEntryFact":"destination-wins"}}},
+      "replayExpectedMovie": {"value":"tombstone","at":[1800000013000,0,"0f1e2d3c4b5a6978"],"futureEntryFact":"destination-wins"},
+      "expected": {
+        "format": 6,
+        "kind": "kid-title-approvals",
+        "schema": 2,
+        "kid": "11112222333344445555666677778888",
+        "approvals": {
+          "c1:eyJpZCI6IjU1MCIsIm5hbWVzcGFjZSI6InRtZGIiLCJ0eXBlIjoibW92aWUifQ": {"value": "allow", "at": [1800000010000, 0, "a1b2c3d4e5f60718"], "futureEntryFact": "kept"},
+          "c1:eyJpZCI6IjEzOTkiLCJuYW1lc3BhY2UiOiJ0bWRiIiwidHlwZSI6InR2In0": {"value": "tombstone", "at": [1800000011000, 0, "0f1e2d3c4b5a6978"]},
+          "c1:eyJpZCI6IjQyOTQ5NjcyOTUiLCJuYW1lc3BhY2UiOiJ0bWRiIiwidHlwZSI6Im1vdmllIn0": {"value": "allow", "at": [1800000011000, 1, "0f1e2d3c4b5a6978"]}
+        },
+        "futureDocumentFact": {"kept": true}
+      }
+    }
   ],
   "approvalMergeCases": [
     {
