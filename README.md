@@ -83,6 +83,11 @@ tests, so a client that drifts from the spec fails its build rather than corrupt
   Continue Watching and Seen history devices publish sealed under each connection's read key.
 - [`wire/playback-receipts-v1.md`](wire/playback-receipts-v1.md): encrypted, replay-safe terminal playback evidence
   from Hearth, queued opaque by den-edge and applied by a household client through the ordinary progress path.
+- [`wire/playback-sessions-v1.md`](wire/playback-sessions-v1.md) and
+  [`vectors/playback-sessions-v1.json`](vectors/playback-sessions-v1.json): the neutral source-selection,
+  preparation, playback-session, renewal, replacement, track-control, authorization, locale and coordinated
+  minimum-version contract. It keeps source, job, preparation, session, continuity, receipt and URL identities
+  separate; validate it with `python3 tools/validate_playback_sessions.py`.
 - [`wire/playback-receipts-v2.md`](wire/playback-receipts-v2.md),
   [`schemas/playback-receipts-v2.schema.json`](schemas/playback-receipts-v2.schema.json), and
   [`vectors/playback-receipts-v2.json`](vectors/playback-receipts-v2.json): capability-gated profile-owned receipt
