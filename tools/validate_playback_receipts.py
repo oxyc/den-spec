@@ -21,6 +21,15 @@ PROOF_DOMAIN = b"den/playback-receipt-proof/v2\0"
 RETIRED_DOMAIN = b"den/playback-receipt-retired/v2\0"
 SAFE_INTEGER = 2**53 - 1
 XWING_PUBLIC_KEY_BYTES = 1216
+XWING_ENCAPSULATED_KEY_BYTES = 1120
+AES_GCM_TAG_BYTES = 16
+LEGACY_RECEIPT_PLAINTEXT_BYTES = 768
+IDENTITY_RECEIPT_PLAINTEXT_BYTES = 1792
+MAX_SEALED_RECEIPT_BYTES = (
+    XWING_ENCAPSULATED_KEY_BYTES + IDENTITY_RECEIPT_PLAINTEXT_BYTES + AES_GCM_TAG_BYTES
+)
+MAX_SEALED_RECEIPT_BASE64URL = (4 * MAX_SEALED_RECEIPT_BYTES + 2) // 3
+MAX_DRAIN_RESPONSE_BYTES = 104 * 1024
 EXACT_UINT_TOKEN = re.compile(r"^(?:0|[1-9][0-9]*)$")
 ADDON_NAMESPACE = re.compile(r"^addon:[0-9a-f]{32}$")
 EXTERNAL_NAMESPACE = re.compile(r"^[a-z][a-z0-9.-]{0,63}$")
@@ -46,6 +55,20 @@ def b64url_decode(value: str, length: int) -> bytes:
         raise ValueError("invalid_base64url") from error
     if len(decoded) != length or base64.urlsafe_b64encode(decoded).rstrip(b"=").decode() != value:
         raise ValueError("invalid_base64url")
+    return decoded
+
+
+def validate_sealed_receipt(value: object) -> bytes:
+    if (not isinstance(value, str) or not value or len(value) > MAX_SEALED_RECEIPT_BASE64URL
+            or re.fullmatch(r"[A-Za-z0-9_-]+", value) is None):
+        raise ValueError("invalid_sealed_receipt")
+    try:
+        decoded = base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+    except (ValueError, TypeError) as error:
+        raise ValueError("invalid_sealed_receipt") from error
+    if (base64.urlsafe_b64encode(decoded).rstrip(b"=").decode() != value
+            or len(decoded) > MAX_SEALED_RECEIPT_BYTES):
+        raise ValueError("invalid_sealed_receipt")
     return decoded
 
 
@@ -226,7 +249,8 @@ def validate_drain_response(response: object) -> None:
     for field in ("route", "binding"):
         if not isinstance(response[field], str) or not HEX32.fullmatch(response[field]):
             raise ValueError("invalid_drain_response")
-    if not isinstance(response["messages"], list) or len(response["messages"]) > 25:
+    if (not isinstance(response["messages"], list) or len(response["messages"]) > 25
+            or len(canonical_json(response).encode()) > MAX_DRAIN_RESPONSE_BYTES):
         raise ValueError("invalid_drain_response")
     previous_seq = 0
     for entry in response["messages"]:
@@ -240,8 +264,10 @@ def validate_drain_response(response: object) -> None:
         for field in ("id", "kid"):
             if not isinstance(entry[field], str) or not HEX32.fullmatch(entry[field]):
                 raise ValueError("invalid_drain_entry")
-        if not isinstance(entry["sealed"], str) or not entry["sealed"]:
-            raise ValueError("invalid_drain_entry")
+        try:
+            validate_sealed_receipt(entry["sealed"])
+        except ValueError as error:
+            raise ValueError("invalid_drain_entry") from error
 
 
 def validate_envelope(envelope: object) -> None:
@@ -272,7 +298,7 @@ def validate_envelope(envelope: object) -> None:
         if type(receipt["identityVersion"]) is not int or receipt["identityVersion"] != 1:
             raise ValueError("invalid_identity_version")
         validate_video_identity(receipt["video"])
-        maximum_plaintext = 1792
+        maximum_plaintext = IDENTITY_RECEIPT_PLAINTEXT_BYTES
     elif frozenset(fields) in {frozenset(legacy_movie_fields), frozenset(legacy_episode_fields)}:
         title = receipt["title"]
         if not isinstance(title, dict) or set(title) != {"id", "type"}:
@@ -286,7 +312,7 @@ def validate_envelope(envelope: object) -> None:
                     or receipt["season"] > 9999 or not exact_uint(receipt["episode"], 1)
                     or receipt["episode"] > 99999):
                 raise ValueError("invalid_receipt_fields")
-        maximum_plaintext = 768
+        maximum_plaintext = LEGACY_RECEIPT_PLAINTEXT_BYTES
     else:
         raise ValueError("invalid_receipt_fields")
     if (not exact_uint(receipt["positionSeconds"])
@@ -300,6 +326,19 @@ def validate_envelope(envelope: object) -> None:
         raise ValueError("invalid_completed")
     if len(envelope["receiptJcs"].encode()) > maximum_plaintext:
         raise ValueError("receipt_too_large")
+
+
+def maximum_identity_envelope(base: dict, receipt_fixture: dict) -> dict:
+    """Bind the committed 1,792-byte receipt fixture to its matching AAD."""
+    envelope = json.loads(json.dumps(base))
+    receipt = json.loads(json.dumps(receipt_fixture))
+    envelope["receipt"] = receipt
+    envelope["aad"] = {
+        name: receipt[name] for name in ("v", "household", "route", "binding", "generation", "kid", "id")
+    }
+    envelope["aadJcs"] = canonical_json(envelope["aad"])
+    envelope["receiptJcs"] = canonical_json(receipt)
+    return envelope
 
 
 def apply_identity_receipt(receipt: dict, device: str) -> dict:
@@ -441,6 +480,11 @@ def validate() -> None:
     defs = schema["$defs"]
     if set(defs["drainEntry"]["required"]) != {"generation", "id", "kid", "sealed", "seq"}:
         raise ValueError("schema_drain_entry_mismatch")
+    sealed_schema = defs["drainEntry"]["properties"]["sealed"]
+    if (sealed_schema["maxLength"] != MAX_SEALED_RECEIPT_BASE64URL
+            or sealed_schema["x-den-decodedMaxLength"] != MAX_SEALED_RECEIPT_BYTES
+            or defs["drainResponse"]["x-den-maxCompactJsonBytes"] != MAX_DRAIN_RESPONSE_BYTES):
+        raise ValueError("schema_receipt_transport_mismatch")
     if (defs["xwingPublic"]["minLength"] != 1622 or defs["xwingPublic"]["maxLength"] != 1622
             or defs["xwingPublic"]["x-den-decodedLength"] != XWING_PUBLIC_KEY_BYTES):
         raise ValueError("schema_public_key_mismatch")
@@ -461,6 +505,19 @@ def validate() -> None:
             raise ValueError(f"{fixture['name']}: proof mismatch")
     validate_envelope(vectors["envelope"])
     validate_envelope(vectors["identityEnvelope"])
+    maximum_fixture = vectors["maximumIdentityReceipt"]
+    if maximum_fixture["expected"] != {
+            "plaintextBytes": IDENTITY_RECEIPT_PLAINTEXT_BYTES,
+            "encBytes": XWING_ENCAPSULATED_KEY_BYTES,
+            "tagBytes": AES_GCM_TAG_BYTES,
+            "sealedBytes": MAX_SEALED_RECEIPT_BYTES,
+            "base64urlCharacters": MAX_SEALED_RECEIPT_BASE64URL,
+            "maxDrainBytes": MAX_DRAIN_RESPONSE_BYTES,
+    }:
+        raise ValueError("maximum_identity_receipt_limits_mismatch")
+    validate_envelope(maximum_identity_envelope(
+        vectors["identityEnvelope"], maximum_fixture["receipt"]
+    ))
     application = vectors["identityApplication"]
     if apply_identity_receipt(vectors["identityEnvelope"]["receipt"], application["device"]) != application["expected"]:
         raise ValueError("identity_receipt_application_mismatch")

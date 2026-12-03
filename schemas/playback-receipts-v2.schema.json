@@ -106,7 +106,7 @@
         "generation": {"$ref": "#/$defs/exactPositiveUint"},
         "id": {"$ref": "#/$defs/hex16"},
         "kid": {"$ref": "#/$defs/hex16"},
-        "sealed": {"type": "string", "minLength": 1, "maxLength": 2539, "pattern": "^[A-Za-z0-9_-]+$"},
+        "sealed": {"type": "string", "minLength": 1, "maxLength": 3904, "pattern": "^[A-Za-z0-9_-]+$", "x-den-decodedMaxLength": 2928},
         "seq": {"$ref": "#/$defs/exactPositiveUint"}
       }
     },
@@ -119,7 +119,8 @@
         "route": {"$ref": "#/$defs/hex16"},
         "binding": {"$ref": "#/$defs/hex16"},
         "messages": {"type": "array", "maxItems": 25, "items": {"$ref": "#/$defs/drainEntry"}}
-      }
+      },
+      "x-den-maxCompactJsonBytes": 106496
     },
     "aad": {
       "type": "object",

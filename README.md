@@ -97,7 +97,8 @@ tests, so a client that drifts from the spec fails its build rather than corrupt
   [`vectors/playback-receipts-v2.json`](vectors/playback-receipts-v2.json): capability-gated profile-owned receipt
   routes for persistent Owner/Kid activity libraries, exact proof/route/envelope/queue/ACK semantics, Visitor and
   older-client fail-closed behavior, routed-only activation with v1 quarantine, replacement/deletion/rotation and
-  deterministic authority/state fixtures. Validate them with `python3 tools/validate_playback_receipts.py`.
+  deterministic authority/state fixtures. Validate them with `npm ci --prefix tools`,
+  `node tools/playback-receipts-v2-size.mjs`, and `python3 tools/validate_playback_receipts.py`.
 - [`wire/content-identity-v1.md`](wire/content-identity-v1.md) and
   [`vectors/content-identity-v1.json`](vectors/content-identity-v1.json): namespaced content and video identities for
   existing TMDB and addon-owned items, optional external mappings, addon lifecycle, deterministic legacy migration,

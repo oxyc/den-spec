@@ -246,8 +246,9 @@ Each route has an independent monotone sequence and queue. A route holds at most
 one household hold at most 100. Full means full: no existing entry is evicted. Route full is `409
 {"error":"receipt_route_full"}`; household full is `409 {"error":"receipt_household_full"}`. Callback records are
 bounded to 512 per household and use the same seven-day expiry. Implementations also retain v1's per-address and
-per-capability attempt limits. Bounds are checked before allocation and ciphertext is at most 2,539 base64url
-characters / 1,904 decoded bytes.
+per-capability attempt limits. Bounds are checked before allocation. A sealed receipt is at most **3,904** canonical
+unpadded base64url characters / **2,928** decoded bytes: X-Wing's 1,120-byte `enc`, at most 1,792 plaintext bytes,
+and the 16-byte AES-256-GCM tag. The callback body accepts that complete maximum.
 
 `POST /playback/receipts/v2/drain[?wait=S]` uses §2's wrapper with:
 
@@ -269,6 +270,8 @@ never guesses an id or probes keys.
 Entries are returned in increasing `seq`, and all five entry members are mandatory. A client drains only while the
 same profile runtime and successor activity are current.
 A device that lacks the profile, authority, target activity or required private key neither drains nor acknowledges.
+The response uses compact JSON and is at most **104 KiB**; this accommodates 25 maximum 3,904-character entries
+(101,408 bytes with maximum-width integer fields and the fixed response members).
 
 `POST /playback/receipts/v2/ack` uses the wrapper with this operation:
 
@@ -358,7 +361,9 @@ The AAD and plaintext route members MUST be equal to one another and to the requ
 otherwise retain v1 §3's exact types and ranges: movie omits season/episode; episode has both; position is within a
 positive duration; terminal evidence alone sets `completed`; `endedAt` is receipt of last player evidence; and
 `expiresAt` is `endedAt + 7 days` (safe-integer saturation is invalid, not accepted). No terminal evidence means no
-receipt. UTF-8 JCS plaintext is at most 768 bytes. Domain, AAD and exact `v` prevent v1/v2 substitution.
+receipt. Legacy UTF-8 JCS plaintext is at most 768 bytes; identity-v1 plaintext is at most 1,792 bytes as stated
+above. Domain, AAD and exact `v` prevent v1/v2 substitution. In either case sealing adds exactly the 1,120-byte
+X-Wing `enc` and 16-byte AEAD tag; implementations derive transport bounds from that formula.
 
 A client selects the private key named by the entry's generation and `kid`; it does not try unrelated profile keys.
 It rejects a non-canonical/overlong plaintext, unknown member, AAD mismatch, unretained route generation, receipt id

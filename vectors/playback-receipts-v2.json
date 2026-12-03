@@ -247,6 +247,35 @@
     },
     "receiptJcs": "{\"binding\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"completed\":true,\"durationSeconds\":100,\"endedAt\":1790000500000,\"expiresAt\":1790605300000,\"generation\":3,\"household\":\"00000000000000000000000000000001\",\"id\":\"a4619420c64002287a3ad7ecad5dfa6b\",\"identityVersion\":1,\"kid\":\"3a37dd6f422e1a735b8a9f7f8b377e12\",\"positionSeconds\":100,\"route\":\"d4b68422b2b00134a42a7a585c60a5ea\",\"v\":2,\"video\":{\"content\":{\"id\":\"news\",\"namespace\":\"addon:44444444444444444444444444444444\",\"type\":\"tv\"},\"id\":\"news-live\"}}"
   },
+  "maximumIdentityReceipt": {
+    "receipt": {
+      "binding": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "completed": true,
+      "durationSeconds": 9007199254740991,
+      "endedAt": 9007198649940991,
+      "expiresAt": 9007199254740991,
+      "generation": 9007199254740991,
+      "household": "00000000000000000000000000000001",
+      "id": "a4619420c64002287a3ad7ecad5dfa6b",
+      "identityVersion": 1,
+      "kid": "7d710330a772125b75ce0175d359fb34",
+      "positionSeconds": 9007199254740991,
+      "route": "d4b68422b2b00134a42a7a585c60a5ea",
+      "v": 2,
+      "video": {
+        "content": {"namespace": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn", "type": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt", "id": "\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\niiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii"},
+        "id": "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv"
+      }
+    },
+    "expected": {
+      "plaintextBytes": 1792,
+      "encBytes": 1120,
+      "tagBytes": 16,
+      "sealedBytes": 2928,
+      "base64urlCharacters": 3904,
+      "maxDrainBytes": 106496
+    }
+  },
   "identityApplication": {
     "device": "a1b2c3d4e5f60718",
     "expected": {

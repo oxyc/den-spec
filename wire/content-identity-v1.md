@@ -107,7 +107,9 @@ document.
 
 Playback-receipts-v2's routed envelope, AAD, HPKE domain, queue and replay rules stay v2. In an activated identity-v1
 household its §7 plaintext instead contains `identityVersion:1` and `video:<video identity>`, omits
-`title`/`season`/`episode`, and is allowed up to 1,792 JCS bytes; all other receipt members and checks are unchanged.
+`title`/`season`/`episode`, and is allowed up to 1,792 JCS bytes; playback-receipts-v2's 2,928-decoded-byte /
+3,904-base64url-character sealed transport bound includes that full maximum. All other receipt members and checks
+are unchanged.
 The nested content is the receipt's content identity. Applying it writes that exact video document and the replay
 row atomically under playback-receipts-v2 §8. A completed receipt writes progress 1 **and** the visible play for
 receipt viewing 0; progress alone is not completion. A legacy plaintext is accepted only before activation.

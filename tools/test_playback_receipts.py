@@ -78,6 +78,57 @@ class PlaybackReceiptV2Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid_receipt_fields"):
             receipts.validate_envelope(malformed)
 
+    def test_maximum_identity_receipt_and_transport_boundaries_are_exact(self):
+        fixture = self.vectors["maximumIdentityReceipt"]
+        envelope = receipts.maximum_identity_envelope(self.vectors["identityEnvelope"], fixture["receipt"])
+        receipts.validate_envelope(envelope)
+        self.assertEqual(len(envelope["receiptJcs"].encode()), fixture["expected"]["plaintextBytes"])
+        self.assertEqual(
+            receipts.XWING_ENCAPSULATED_KEY_BYTES
+            + len(envelope["receiptJcs"].encode())
+            + receipts.AES_GCM_TAG_BYTES,
+            receipts.MAX_SEALED_RECEIPT_BYTES,
+        )
+        self.assertEqual(
+            (4 * receipts.MAX_SEALED_RECEIPT_BYTES + 2) // 3,
+            receipts.MAX_SEALED_RECEIPT_BASE64URL,
+        )
+
+        plaintext_over = copy.deepcopy(envelope)
+        plaintext_over["receipt"]["video"]["content"]["type"] = "\n" + "t" * 63
+        plaintext_over["receiptJcs"] = receipts.canonical_json(plaintext_over["receipt"])
+        self.assertEqual(len(plaintext_over["receiptJcs"].encode()), receipts.IDENTITY_RECEIPT_PLAINTEXT_BYTES + 1)
+        with self.assertRaisesRegex(ValueError, "receipt_too_large"):
+            receipts.validate_envelope(plaintext_over)
+
+        field_over = copy.deepcopy(envelope)
+        field_over["receipt"]["video"]["id"] += "v"
+        field_over["receiptJcs"] = receipts.canonical_json(field_over["receipt"])
+        with self.assertRaisesRegex(ValueError, "invalid_video_identity"):
+            receipts.validate_envelope(field_over)
+
+    def test_maximum_sealed_receipt_fits_callback_and_full_drain(self):
+        sealed = "A" * receipts.MAX_SEALED_RECEIPT_BASE64URL
+        self.assertEqual(len(receipts.validate_sealed_receipt(sealed)), receipts.MAX_SEALED_RECEIPT_BYTES)
+        messages = [
+            {
+                "generation": receipts.SAFE_INTEGER,
+                "id": "a" * 32,
+                "kid": "b" * 32,
+                "sealed": sealed,
+                "seq": receipts.SAFE_INTEGER - 24 + index,
+            }
+            for index in range(25)
+        ]
+        response = {"binding": "c" * 32, "messages": messages, "route": "d" * 32, "v": 2}
+        receipts.validate_drain_response(response)
+        self.assertEqual(len(receipts.canonical_json(response).encode()), 101_408)
+        self.assertLessEqual(len(receipts.canonical_json(response).encode()), receipts.MAX_DRAIN_RESPONSE_BYTES)
+
+        response["messages"][0]["sealed"] += "A"
+        with self.assertRaisesRegex(ValueError, "invalid_drain_entry"):
+            receipts.validate_drain_response(response)
+
     def test_completed_identity_receipt_writes_progress_and_a_watched_play(self):
         fixture = self.vectors["identityApplication"]
         applied = receipts.apply_identity_receipt(
