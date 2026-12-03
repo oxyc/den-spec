@@ -21,7 +21,18 @@ PROOF_DOMAIN = b"den/playback-receipt-proof/v2\0"
 RETIRED_DOMAIN = b"den/playback-receipt-retired/v2\0"
 SAFE_INTEGER = 2**53 - 1
 XWING_PUBLIC_KEY_BYTES = 1216
+XWING_ENCAPSULATED_KEY_BYTES = 1120
+AES_GCM_TAG_BYTES = 16
+LEGACY_RECEIPT_PLAINTEXT_BYTES = 768
+IDENTITY_RECEIPT_PLAINTEXT_BYTES = 1792
+MAX_SEALED_RECEIPT_BYTES = (
+    XWING_ENCAPSULATED_KEY_BYTES + IDENTITY_RECEIPT_PLAINTEXT_BYTES + AES_GCM_TAG_BYTES
+)
+MAX_SEALED_RECEIPT_BASE64URL = (4 * MAX_SEALED_RECEIPT_BYTES + 2) // 3
+MAX_DRAIN_RESPONSE_BYTES = 104 * 1024
 EXACT_UINT_TOKEN = re.compile(r"^(?:0|[1-9][0-9]*)$")
+ADDON_NAMESPACE = re.compile(r"^addon:[0-9a-f]{32}$")
+EXTERNAL_NAMESPACE = re.compile(r"^[a-z][a-z0-9.-]{0,63}$")
 
 OPERATION_FIELDS = {
     "register": {"v", "op", "household", "route", "binding", "generation", "activity", "kid", "public", "issuedAt", "nonce"},
@@ -44,6 +55,20 @@ def b64url_decode(value: str, length: int) -> bytes:
         raise ValueError("invalid_base64url") from error
     if len(decoded) != length or base64.urlsafe_b64encode(decoded).rstrip(b"=").decode() != value:
         raise ValueError("invalid_base64url")
+    return decoded
+
+
+def validate_sealed_receipt(value: object) -> bytes:
+    if (not isinstance(value, str) or not value or len(value) > MAX_SEALED_RECEIPT_BASE64URL
+            or re.fullmatch(r"[A-Za-z0-9_-]+", value) is None):
+        raise ValueError("invalid_sealed_receipt")
+    try:
+        decoded = base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+    except (ValueError, TypeError) as error:
+        raise ValueError("invalid_sealed_receipt") from error
+    if (base64.urlsafe_b64encode(decoded).rstrip(b"=").decode() != value
+            or len(decoded) > MAX_SEALED_RECEIPT_BYTES):
+        raise ValueError("invalid_sealed_receipt")
     return decoded
 
 
@@ -81,6 +106,33 @@ def make_proof(authority_text: str, operation: dict) -> str:
 def exact_uint(value: object, minimum: int = 0) -> bool:
     """JSON booleans are not integers and decoders must not coerce fractional numbers."""
     return type(value) is int and minimum <= value <= SAFE_INTEGER
+
+
+def validate_content_identity(value: object) -> None:
+    if not isinstance(value, dict) or set(value) != {"namespace", "type", "id"}:
+        raise ValueError("invalid_content_identity")
+    if not all(isinstance(value[name], str) and value[name] for name in ("namespace", "type", "id")):
+        raise ValueError("invalid_content_identity")
+    namespace = value["namespace"]
+    if (len(namespace.encode()) > 64 or len(value["type"].encode()) > 64 or len(value["id"].encode()) > 512
+            or (ADDON_NAMESPACE.fullmatch(namespace) is None and EXTERNAL_NAMESPACE.fullmatch(namespace) is None)):
+        raise ValueError("invalid_content_identity")
+    if namespace == "tmdb" and (value["type"] not in {"movie", "tv"}
+                                or re.fullmatch(r"[1-9][0-9]*", value["id"]) is None):
+        raise ValueError("invalid_content_identity")
+
+
+def validate_video_identity(value: object) -> None:
+    if not isinstance(value, dict) or set(value) != {"content", "id"}:
+        raise ValueError("invalid_video_identity")
+    validate_content_identity(value["content"])
+    if not isinstance(value["id"], str) or not value["id"] or len(value["id"].encode()) > 512:
+        raise ValueError("invalid_video_identity")
+
+
+def identity_key(prefix: str, value: dict) -> str:
+    encoded = base64.urlsafe_b64encode(canonical_json(value).encode()).rstrip(b"=").decode()
+    return prefix + encoded
 
 
 def validate_public_key(public_text: object, kid: object) -> None:
@@ -197,7 +249,8 @@ def validate_drain_response(response: object) -> None:
     for field in ("route", "binding"):
         if not isinstance(response[field], str) or not HEX32.fullmatch(response[field]):
             raise ValueError("invalid_drain_response")
-    if not isinstance(response["messages"], list) or len(response["messages"]) > 25:
+    if (not isinstance(response["messages"], list) or len(response["messages"]) > 25
+            or len(canonical_json(response).encode()) > MAX_DRAIN_RESPONSE_BYTES):
         raise ValueError("invalid_drain_response")
     previous_seq = 0
     for entry in response["messages"]:
@@ -211,8 +264,10 @@ def validate_drain_response(response: object) -> None:
         for field in ("id", "kid"):
             if not isinstance(entry[field], str) or not HEX32.fullmatch(entry[field]):
                 raise ValueError("invalid_drain_entry")
-        if not isinstance(entry["sealed"], str) or not entry["sealed"]:
-            raise ValueError("invalid_drain_entry")
+        try:
+            validate_sealed_receipt(entry["sealed"])
+        except ValueError as error:
+            raise ValueError("invalid_drain_entry") from error
 
 
 def validate_envelope(envelope: object) -> None:
@@ -226,10 +281,6 @@ def validate_envelope(envelope: object) -> None:
         raise ValueError("receipt_jcs_mismatch")
     if set(envelope["aad"]) != {"v", "household", "route", "binding", "generation", "kid", "id"}:
         raise ValueError("invalid_aad_fields")
-    receipt_fields = {"v", "household", "route", "binding", "generation", "kid", "id", "title", "season",
-                      "episode", "positionSeconds", "durationSeconds", "completed", "endedAt", "expiresAt"}
-    if set(envelope["receipt"]) != receipt_fields:
-        raise ValueError("invalid_receipt_fields")
     bound = ("v", "household", "route", "binding", "generation", "kid", "id")
     if any(envelope["aad"][field] != envelope["receipt"][field] for field in bound):
         raise ValueError("envelope_route_binding_mismatch")
@@ -237,9 +288,34 @@ def validate_envelope(envelope: object) -> None:
         if type(value["v"]) is not int or value["v"] != 2 or not exact_uint(value["generation"], 1):
             raise ValueError("invalid_envelope_integer")
     receipt = envelope["receipt"]
-    if (not exact_uint(receipt["season"]) or receipt["season"] > 9999
-            or not exact_uint(receipt["episode"], 1) or receipt["episode"] > 99999
-            or not exact_uint(receipt["positionSeconds"])
+    common_fields = {"v", "household", "route", "binding", "generation", "kid", "id",
+                     "positionSeconds", "durationSeconds", "completed", "endedAt", "expiresAt"}
+    identity_fields = common_fields | {"identityVersion", "video"}
+    legacy_movie_fields = common_fields | {"title"}
+    legacy_episode_fields = legacy_movie_fields | {"season", "episode"}
+    fields = set(receipt)
+    if fields == identity_fields:
+        if type(receipt["identityVersion"]) is not int or receipt["identityVersion"] != 1:
+            raise ValueError("invalid_identity_version")
+        validate_video_identity(receipt["video"])
+        maximum_plaintext = IDENTITY_RECEIPT_PLAINTEXT_BYTES
+    elif frozenset(fields) in {frozenset(legacy_movie_fields), frozenset(legacy_episode_fields)}:
+        title = receipt["title"]
+        if not isinstance(title, dict) or set(title) != {"id", "type"}:
+            raise ValueError("invalid_title")
+        if not exact_uint(title["id"], 1) or title["type"] not in {"movie", "tv"}:
+            raise ValueError("invalid_title")
+        if title["type"] == "movie" and fields != legacy_movie_fields:
+            raise ValueError("invalid_receipt_fields")
+        if title["type"] == "tv":
+            if (fields != legacy_episode_fields or not exact_uint(receipt["season"])
+                    or receipt["season"] > 9999 or not exact_uint(receipt["episode"], 1)
+                    or receipt["episode"] > 99999):
+                raise ValueError("invalid_receipt_fields")
+        maximum_plaintext = LEGACY_RECEIPT_PLAINTEXT_BYTES
+    else:
+        raise ValueError("invalid_receipt_fields")
+    if (not exact_uint(receipt["positionSeconds"])
             or not exact_uint(receipt["durationSeconds"], 1)
             or receipt["positionSeconds"] > receipt["durationSeconds"]
             or not exact_uint(receipt["endedAt"])
@@ -248,10 +324,82 @@ def validate_envelope(envelope: object) -> None:
         raise ValueError("invalid_receipt_integer")
     if type(receipt["completed"]) is not bool:
         raise ValueError("invalid_completed")
-    if not isinstance(receipt["title"], dict) or set(receipt["title"]) != {"id", "type"}:
-        raise ValueError("invalid_title")
-    if not exact_uint(receipt["title"]["id"], 1) or receipt["title"]["type"] not in {"movie", "tv"}:
-        raise ValueError("invalid_title")
+    if len(envelope["receiptJcs"].encode()) > maximum_plaintext:
+        raise ValueError("receipt_too_large")
+
+
+def maximum_identity_envelope(base: dict, receipt_fixture: dict) -> dict:
+    """Bind the committed 1,792-byte receipt fixture to its matching AAD."""
+    envelope = json.loads(json.dumps(base))
+    receipt = json.loads(json.dumps(receipt_fixture))
+    envelope["receipt"] = receipt
+    envelope["aad"] = {
+        name: receipt[name] for name in ("v", "household", "route", "binding", "generation", "kid", "id")
+    }
+    envelope["aadJcs"] = canonical_json(envelope["aad"])
+    envelope["receiptJcs"] = canonical_json(receipt)
+    return envelope
+
+
+def apply_identity_receipt(receipt: dict, device: str) -> dict:
+    """Materialize the format-6 video mutation required by a namespaced routed receipt."""
+    if re.fullmatch(r"[0-9a-f]{16}", device) is None:
+        raise ValueError("invalid_device")
+    envelope = {
+        "info": "den/playback-receipt/v2",
+        "aad": {name: receipt[name] for name in ("v", "household", "route", "binding", "generation", "kid", "id")},
+        "receipt": receipt,
+    }
+    envelope["aadJcs"] = canonical_json(envelope["aad"])
+    envelope["receiptJcs"] = canonical_json(receipt)
+    validate_envelope(envelope)
+    if receipt.get("identityVersion") != 1:
+        raise ValueError("identity_receipt_required")
+    stamp = [receipt["endedAt"], 0, device]
+    progress = {
+        "value": 1 if receipt["completed"] else receipt["positionSeconds"] / receipt["durationSeconds"],
+        "at": stamp,
+        "viewing": 0,
+        "seconds": receipt["positionSeconds"],
+    }
+    plays = {"0": receipt["endedAt"]} if receipt["completed"] else {}
+    document = {
+        "format": 6,
+        "kind": "video",
+        "video": receipt["video"],
+        "register": {"progress": progress, "imported": False, "plays": plays, "cleared": None},
+    }
+    return {
+        "videoName": "video:" + identity_key("v1:", receipt["video"]),
+        "videoDocument": document,
+        "replay": {"name": "set:playback-receipts-applied", "id": receipt["id"]},
+    }
+
+
+def validate_video_delivery_fixture(fixture: object) -> None:
+    if not isinstance(fixture, dict) or set(fixture) != {"name", "document"}:
+        raise ValueError("invalid_delivery_fixture")
+    document = fixture["document"]
+    required = {"format", "kind", "provider", "account", "content", "video", "entries"}
+    if not isinstance(document, dict) or set(document) != required:
+        raise ValueError("invalid_delivery_document")
+    if document["format"] != 6 or document["kind"] != "delivery":
+        raise ValueError("invalid_delivery_document")
+    validate_content_identity(document["content"])
+    validate_video_identity(document["video"])
+    if document["video"]["content"] != document["content"]:
+        raise ValueError("invalid_delivery_document")
+    if not all(isinstance(document[name], str) and document[name] for name in ("provider", "account")):
+        raise ValueError("invalid_delivery_document")
+    expected_name = f"dlv:{document['provider']}:{document['account']}:" + identity_key("v1:", document["video"])
+    if fixture["name"] != expected_name or set(document["entries"]) != {"watch"}:
+        raise ValueError("invalid_delivery_document")
+    entry = document["entries"]["watch"]
+    if (not isinstance(entry, list) or len(entry) not in {5, 6} or entry[0] not in {"w", "u", "n"}
+            or not exact_uint(entry[1]) or (entry[2] is not None and not exact_uint(entry[2]))
+            or not isinstance(entry[3], list) or len(entry[3]) != 3
+            or not isinstance(entry[4], list) or len(entry[4]) != 3):
+        raise ValueError("invalid_delivery_entry")
 
 
 def validate_wrapper(wrapper: object, member_household: str, now: int) -> None:
@@ -332,9 +480,16 @@ def validate() -> None:
     defs = schema["$defs"]
     if set(defs["drainEntry"]["required"]) != {"generation", "id", "kid", "sealed", "seq"}:
         raise ValueError("schema_drain_entry_mismatch")
+    sealed_schema = defs["drainEntry"]["properties"]["sealed"]
+    if (sealed_schema["maxLength"] != MAX_SEALED_RECEIPT_BASE64URL
+            or sealed_schema["x-den-decodedMaxLength"] != MAX_SEALED_RECEIPT_BYTES
+            or defs["drainResponse"]["x-den-maxCompactJsonBytes"] != MAX_DRAIN_RESPONSE_BYTES):
+        raise ValueError("schema_receipt_transport_mismatch")
     if (defs["xwingPublic"]["minLength"] != 1622 or defs["xwingPublic"]["maxLength"] != 1622
             or defs["xwingPublic"]["x-den-decodedLength"] != XWING_PUBLIC_KEY_BYTES):
         raise ValueError("schema_public_key_mismatch")
+    if len(defs["receipt"]["oneOf"]) != 2 or defs["identityReceipt"]["allOf"][1]["properties"]["identityVersion"]["const"] != 1:
+        raise ValueError("schema_identity_receipt_mismatch")
     derivation = vectors["derivation"]
     if derivation["routeDomain"] + "\0" != ROUTE_DOMAIN.decode():
         raise ValueError("route_domain_mismatch")
@@ -349,6 +504,24 @@ def validate() -> None:
         if make_proof(derivation["authority"], fixture["operation"]) != fixture["proof"]:
             raise ValueError(f"{fixture['name']}: proof mismatch")
     validate_envelope(vectors["envelope"])
+    validate_envelope(vectors["identityEnvelope"])
+    maximum_fixture = vectors["maximumIdentityReceipt"]
+    if maximum_fixture["expected"] != {
+            "plaintextBytes": IDENTITY_RECEIPT_PLAINTEXT_BYTES,
+            "encBytes": XWING_ENCAPSULATED_KEY_BYTES,
+            "tagBytes": AES_GCM_TAG_BYTES,
+            "sealedBytes": MAX_SEALED_RECEIPT_BYTES,
+            "base64urlCharacters": MAX_SEALED_RECEIPT_BASE64URL,
+            "maxDrainBytes": MAX_DRAIN_RESPONSE_BYTES,
+    }:
+        raise ValueError("maximum_identity_receipt_limits_mismatch")
+    validate_envelope(maximum_identity_envelope(
+        vectors["identityEnvelope"], maximum_fixture["receipt"]
+    ))
+    application = vectors["identityApplication"]
+    if apply_identity_receipt(vectors["identityEnvelope"]["receipt"], application["device"]) != application["expected"]:
+        raise ValueError("identity_receipt_application_mismatch")
+    validate_video_delivery_fixture(vectors["videoDelivery"])
     validate_drain_response(vectors["drainResponse"])
     public_key = vectors["publicKey"]
     validate_public_key(public_key["public"], public_key["kid"])

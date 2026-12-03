@@ -106,7 +106,7 @@
         "generation": {"$ref": "#/$defs/exactPositiveUint"},
         "id": {"$ref": "#/$defs/hex16"},
         "kid": {"$ref": "#/$defs/hex16"},
-        "sealed": {"type": "string", "minLength": 1, "maxLength": 2539, "pattern": "^[A-Za-z0-9_-]+$"},
+        "sealed": {"type": "string", "minLength": 1, "maxLength": 3904, "pattern": "^[A-Za-z0-9_-]+$", "x-den-decodedMaxLength": 2928},
         "seq": {"$ref": "#/$defs/exactPositiveUint"}
       }
     },
@@ -119,7 +119,8 @@
         "route": {"$ref": "#/$defs/hex16"},
         "binding": {"$ref": "#/$defs/hex16"},
         "messages": {"type": "array", "maxItems": 25, "items": {"$ref": "#/$defs/drainEntry"}}
-      }
+      },
+      "x-den-maxCompactJsonBytes": 106496
     },
     "aad": {
       "type": "object",
@@ -144,9 +145,30 @@
         "type": {"enum": ["movie", "tv"]}
       }
     },
+    "contentIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["namespace", "type", "id"],
+      "properties": {
+        "namespace": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^(?:addon:[0-9a-f]{32}|[a-z][a-z0-9.-]{0,63})$"},
+        "type": {"type": "string", "minLength": 1, "maxLength": 64},
+        "id": {"type": "string", "minLength": 1, "maxLength": 512}
+      },
+      "x-den-relations": ["UTF-8 byte lengths, not code-point counts, are bounded", "namespace tmdb permits only type movie|tv and a canonical positive decimal id"]
+    },
+    "videoIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["content", "id"],
+      "properties": {
+        "content": {"$ref": "#/$defs/contentIdentity"},
+        "id": {"type": "string", "minLength": 1, "maxLength": 512}
+      },
+      "x-den-relation": "id length is measured in UTF-8 bytes"
+    },
     "receiptBase": {
       "type": "object",
-      "required": ["v", "household", "route", "binding", "generation", "kid", "id", "title", "positionSeconds", "durationSeconds", "completed", "endedAt", "expiresAt"],
+      "required": ["v", "household", "route", "binding", "generation", "kid", "id", "positionSeconds", "durationSeconds", "completed", "endedAt", "expiresAt"],
       "properties": {
         "v": {"const": 2, "x-den-exactInteger": true},
         "household": {"$ref": "#/$defs/hex16"},
@@ -155,7 +177,6 @@
         "generation": {"$ref": "#/$defs/exactPositiveUint"},
         "kid": {"$ref": "#/$defs/hex16"},
         "id": {"$ref": "#/$defs/hex16"},
-        "title": {"$ref": "#/$defs/title"},
         "positionSeconds": {"$ref": "#/$defs/exactUint"},
         "durationSeconds": {"$ref": "#/$defs/exactPositiveUint"},
         "completed": {"type": "boolean"},
@@ -163,10 +184,12 @@
         "expiresAt": {"$ref": "#/$defs/exactUint"}
       }
     },
-    "receipt": {
+    "legacyReceipt": {
       "allOf": [
         {"$ref": "#/$defs/receiptBase"},
         {
+          "required": ["title"],
+          "properties": {"title": {"$ref": "#/$defs/title"}},
           "oneOf": [
             {
               "properties": {"title": {"properties": {"type": {"const": "movie"}}}}
@@ -187,6 +210,31 @@
         "positionSeconds <= durationSeconds",
         "expiresAt = endedAt + 604800000 without safe-integer overflow",
         "AAD and plaintext v/household/route/binding/generation/kid/id are equal"
+      ]
+    },
+    "identityReceipt": {
+      "allOf": [
+        {"$ref": "#/$defs/receiptBase"},
+        {
+          "required": ["identityVersion", "video"],
+          "properties": {
+            "identityVersion": {"const": 1, "x-den-exactInteger": true},
+            "video": {"$ref": "#/$defs/videoIdentity"}
+          }
+        }
+      ],
+      "unevaluatedProperties": false,
+      "x-den-relations": [
+        "positionSeconds <= durationSeconds",
+        "expiresAt = endedAt + 604800000 without safe-integer overflow",
+        "AAD and plaintext v/household/route/binding/generation/kid/id are equal",
+        "JCS plaintext is at most 1792 UTF-8 bytes"
+      ]
+    },
+    "receipt": {
+      "oneOf": [
+        {"$ref": "#/$defs/legacyReceipt"},
+        {"$ref": "#/$defs/identityReceipt"}
       ]
     }
   }

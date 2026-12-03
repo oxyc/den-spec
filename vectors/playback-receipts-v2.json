@@ -214,6 +214,100 @@
     },
     "receiptJcs": "{\"binding\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"completed\":false,\"durationSeconds\":2400,\"endedAt\":1790000400000,\"episode\":3,\"expiresAt\":1790605200000,\"generation\":3,\"household\":\"00000000000000000000000000000001\",\"id\":\"94619420c64002287a3ad7ecad5dfa6b\",\"kid\":\"3a37dd6f422e1a735b8a9f7f8b377e12\",\"positionSeconds\":2310,\"route\":\"d4b68422b2b00134a42a7a585c60a5ea\",\"season\":2,\"title\":{\"id\":1399,\"type\":\"tv\"},\"v\":2}"
   },
+  "identityEnvelope": {
+    "aad": {
+      "binding": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "generation": 3,
+      "household": "00000000000000000000000000000001",
+      "id": "a4619420c64002287a3ad7ecad5dfa6b",
+      "kid": "3a37dd6f422e1a735b8a9f7f8b377e12",
+      "route": "d4b68422b2b00134a42a7a585c60a5ea",
+      "v": 2
+    },
+    "aadJcs": "{\"binding\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"generation\":3,\"household\":\"00000000000000000000000000000001\",\"id\":\"a4619420c64002287a3ad7ecad5dfa6b\",\"kid\":\"3a37dd6f422e1a735b8a9f7f8b377e12\",\"route\":\"d4b68422b2b00134a42a7a585c60a5ea\",\"v\":2}",
+    "info": "den/playback-receipt/v2",
+    "receipt": {
+      "binding": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "completed": true,
+      "durationSeconds": 100,
+      "endedAt": 1790000500000,
+      "expiresAt": 1790605300000,
+      "generation": 3,
+      "household": "00000000000000000000000000000001",
+      "id": "a4619420c64002287a3ad7ecad5dfa6b",
+      "identityVersion": 1,
+      "kid": "3a37dd6f422e1a735b8a9f7f8b377e12",
+      "positionSeconds": 100,
+      "route": "d4b68422b2b00134a42a7a585c60a5ea",
+      "v": 2,
+      "video": {
+        "content": {"namespace": "addon:44444444444444444444444444444444", "type": "tv", "id": "news"},
+        "id": "news-live"
+      }
+    },
+    "receiptJcs": "{\"binding\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"completed\":true,\"durationSeconds\":100,\"endedAt\":1790000500000,\"expiresAt\":1790605300000,\"generation\":3,\"household\":\"00000000000000000000000000000001\",\"id\":\"a4619420c64002287a3ad7ecad5dfa6b\",\"identityVersion\":1,\"kid\":\"3a37dd6f422e1a735b8a9f7f8b377e12\",\"positionSeconds\":100,\"route\":\"d4b68422b2b00134a42a7a585c60a5ea\",\"v\":2,\"video\":{\"content\":{\"id\":\"news\",\"namespace\":\"addon:44444444444444444444444444444444\",\"type\":\"tv\"},\"id\":\"news-live\"}}"
+  },
+  "maximumIdentityReceipt": {
+    "receipt": {
+      "binding": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "completed": true,
+      "durationSeconds": 9007199254740991,
+      "endedAt": 9007198649940991,
+      "expiresAt": 9007199254740991,
+      "generation": 9007199254740991,
+      "household": "00000000000000000000000000000001",
+      "id": "a4619420c64002287a3ad7ecad5dfa6b",
+      "identityVersion": 1,
+      "kid": "7d710330a772125b75ce0175d359fb34",
+      "positionSeconds": 9007199254740991,
+      "route": "d4b68422b2b00134a42a7a585c60a5ea",
+      "v": 2,
+      "video": {
+        "content": {"namespace": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn", "type": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt", "id": "\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\niiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii"},
+        "id": "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv"
+      }
+    },
+    "expected": {
+      "plaintextBytes": 1792,
+      "encBytes": 1120,
+      "tagBytes": 16,
+      "sealedBytes": 2928,
+      "base64urlCharacters": 3904,
+      "maxDrainBytes": 106496
+    }
+  },
+  "identityApplication": {
+    "device": "a1b2c3d4e5f60718",
+    "expected": {
+      "videoName": "video:v1:eyJjb250ZW50Ijp7ImlkIjoibmV3cyIsIm5hbWVzcGFjZSI6ImFkZG9uOjQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0IiwidHlwZSI6InR2In0sImlkIjoibmV3cy1saXZlIn0",
+      "videoDocument": {
+        "format": 6,
+        "kind": "video",
+        "video": {"content": {"namespace": "addon:44444444444444444444444444444444", "type": "tv", "id": "news"}, "id": "news-live"},
+        "register": {
+          "progress": {"value": 1, "at": [1790000500000, 0, "a1b2c3d4e5f60718"], "viewing": 0, "seconds": 100},
+          "imported": false,
+          "plays": {"0": 1790000500000},
+          "cleared": null
+        }
+      },
+      "replay": {"name": "set:playback-receipts-applied", "id": "a4619420c64002287a3ad7ecad5dfa6b"}
+    }
+  },
+  "videoDelivery": {
+    "name": "dlv:simkl:4812736:v1:eyJjb250ZW50Ijp7ImlkIjoibmV3cyIsIm5hbWVzcGFjZSI6ImFkZG9uOjQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0IiwidHlwZSI6InR2In0sImlkIjoibmV3cy1saXZlIn0",
+    "document": {
+      "format": 6,
+      "kind": "delivery",
+      "provider": "simkl",
+      "account": "4812736",
+      "content": {"namespace": "addon:44444444444444444444444444444444", "type": "tv", "id": "news"},
+      "video": {"content": {"namespace": "addon:44444444444444444444444444444444", "type": "tv", "id": "news"}, "id": "news-live"},
+      "entries": {
+        "watch": ["w", 0, 1790000500000, [1790000500000, 0, "a1b2c3d4e5f60718"], [3, 42, "a1b2c3d4e5f60718"]]
+      }
+    }
+  },
   "drainResponse": {
     "binding": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     "messages": [

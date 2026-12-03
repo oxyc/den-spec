@@ -19,6 +19,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Install vector dependencies
+        run: npm ci --prefix tools
+      - name: Playback receipt maximum-size HPKE round trip
+        run: node tools/playback-receipts-v2-size.mjs
       - name: All contract validators
         run: python3 -B tools/run_contract_tests.py
 

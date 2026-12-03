@@ -23,6 +23,8 @@ ID = re.compile(r"^[0-9a-f]{32}$")
 DEVICE = re.compile(r"^(?:|[0-9a-f]{16})$")
 AVATAR = re.compile(r"^[0-9A-Za-z_-]{1,64}$")
 TITLE_KEY = re.compile(r"^(?:movie|tv):([1-9][0-9]*)$")
+ADDON_NAMESPACE = re.compile(r"^addon:[0-9a-f]{32}$")
+EXTERNAL_NAMESPACE = re.compile(r"^[a-z][a-z0-9.-]{0,63}$")
 DIGEST = re.compile(r"^[0-9a-f]{64}$")
 ROW_KEY = re.compile(r"^[0-9a-f]{64}$")
 SAFE_INTEGER = 9_007_199_254_740_991
@@ -137,6 +139,40 @@ def document_plaintext(jcs: bytes) -> bytes:
     if inflate_document_plaintext(plaintext) != jcs:
         fail("invalid_document_plaintext")
     return plaintext
+
+
+def content_key(identity: dict) -> str:
+    encoded = base64.urlsafe_b64encode(canonical_json(identity)).rstrip(b"=").decode()
+    return "c1:" + encoded
+
+
+def decode_content_key(value: object) -> dict:
+    if not isinstance(value, str) or not value.startswith("c1:") or "=" in value:
+        fail("invalid_content_key")
+    encoded = value[3:]
+    if not encoded or re.fullmatch(r"[A-Za-z0-9_-]+", encoded) is None:
+        fail("invalid_content_key")
+    try:
+        raw = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4))
+        identity = json.loads(raw)
+    except (UnicodeDecodeError, ValueError, json.JSONDecodeError):
+        fail("invalid_content_key")
+    if (not isinstance(identity, dict) or set(identity) != {"namespace", "type", "id"}
+            or not all(isinstance(identity.get(name), str) and identity[name]
+                       for name in ("namespace", "type", "id"))):
+        fail("invalid_content_key")
+    namespace = identity["namespace"]
+    if (len(namespace.encode()) > 64 or len(identity["type"].encode()) > 64
+            or len(identity["id"].encode()) > 512
+            or (ADDON_NAMESPACE.fullmatch(namespace) is None
+                and EXTERNAL_NAMESPACE.fullmatch(namespace) is None)):
+        fail("invalid_content_key")
+    if (namespace == "tmdb" and (identity["type"] not in {"movie", "tv"}
+                                 or re.fullmatch(r"[1-9][0-9]*", identity["id"]) is None)):
+        fail("invalid_content_key")
+    if canonical_json(identity) != raw or content_key(identity) != value:
+        fail("invalid_content_key")
+    return identity
 
 
 def json_depth_within(value: object, maximum: int) -> bool:
@@ -453,7 +489,8 @@ def validate_selection(marker: object) -> None:
 def validate_approval(document: object, directory: dict, logical_name: str) -> dict:
     if not isinstance(document, dict):
         fail("invalid_approval_document")
-    if document.get("format") != 4 or document.get("kind") != "kid-title-approvals" or document.get("schema") != 1:
+    version = (document.get("format"), document.get("schema"))
+    if document.get("kind") != "kid-title-approvals" or version not in {(4, 1), (6, 2)}:
         fail("invalid_approval_document")
     kid = document.get("kid")
     approvals = document.get("approvals")
@@ -465,9 +502,15 @@ def validate_approval(document: object, directory: dict, logical_name: str) -> d
     if entry is None or entry.get("role") != "kid" or entry["deleted"]["value"]:
         fail("approval_not_kid")
     for title_key, approval in approvals.items():
-        match = TITLE_KEY.fullmatch(title_key) if isinstance(title_key, str) else None
-        if match is None or int(match.group(1)) > 4_294_967_295:
-            fail("invalid_title_key")
+        if version == (4, 1):
+            match = TITLE_KEY.fullmatch(title_key) if isinstance(title_key, str) else None
+            if match is None or int(match.group(1)) > 4_294_967_295:
+                fail("invalid_title_key")
+        else:
+            try:
+                decode_content_key(title_key)
+            except ValueError:
+                fail("invalid_content_key")
         if not isinstance(approval, dict) or not {"value", "at"} <= set(approval):
             fail("invalid_approval")
         validate_stamp(approval["at"])
@@ -539,6 +582,49 @@ def merge_approval(a: dict, b: dict) -> dict:
         return (tuple(item["at"]), item["value"] == "tombstone", canonical_json_bytes(item))
 
     return max((a, b), key=rank)
+
+
+def migrate_approval_document(legacy: dict, destination: dict | None = None) -> dict:
+    """One-time format-4/schema-1 to format-6/schema-2 cutover, including tombstones and extensions."""
+    if (not isinstance(legacy, dict) or legacy.get("format") != 4
+            or legacy.get("kind") != "kid-title-approvals" or legacy.get("schema") != 1
+            or not isinstance(legacy.get("approvals"), dict)):
+        fail("invalid_approval_migration")
+    result = copy.deepcopy(legacy)
+    result["format"] = 6
+    result["schema"] = 2
+    result["approvals"] = {}
+    for legacy_key in sorted(legacy["approvals"]):
+        match = TITLE_KEY.fullmatch(legacy_key)
+        if match is None or int(match.group(1)) > 4_294_967_295:
+            fail("invalid_approval_migration")
+        kind, ident = legacy_key.split(":", 1)
+        migrated_key = content_key({"namespace": "tmdb", "type": kind, "id": ident})
+        result["approvals"][migrated_key] = copy.deepcopy(legacy["approvals"][legacy_key])
+    if destination is not None:
+        if (not isinstance(destination, dict) or destination.get("format") != 6
+                or destination.get("kind") != "kid-title-approvals" or destination.get("schema") != 2
+                or destination.get("kid") != legacy.get("kid")
+                or not isinstance(destination.get("approvals"), dict)):
+            fail("invalid_approval_migration")
+        for key, approval in destination["approvals"].items():
+            decode_content_key(key)
+            if key in result["approvals"]:
+                result["approvals"][key] = copy.deepcopy(merge_approval(result["approvals"][key], approval))
+            else:
+                result["approvals"][key] = copy.deepcopy(approval)
+        legacy_unknown = {key: value for key, value in result.items()
+                          if key not in {"format", "kind", "schema", "kid", "approvals"}}
+        destination_unknown = {key: value for key, value in destination.items()
+                               if key not in {"format", "kind", "schema", "kid", "approvals"}}
+        newest_legacy = max((value["at"] for value in legacy["approvals"].values()), default=None)
+        newest_destination = max((value["at"] for value in destination["approvals"].values()), default=None)
+        unknowns = merge_unknown_set(newest_legacy, legacy_unknown, newest_destination, destination_unknown)
+        for key in list(result):
+            if key not in {"format", "kind", "schema", "kid", "approvals"}:
+                del result[key]
+        result.update(copy.deepcopy(unknowns))
+    return result
 
 
 def apply_directory_operation(document: dict, case: dict) -> dict:
@@ -1431,6 +1517,35 @@ def main() -> int:
     approval_name = vectors["validApprovalDocuments"][0]["logicalName"]
     for case in vectors["validApprovalDocuments"]:
         validate_approval(case["document"], base, case["logicalName"])
+
+    approval_defs = schema["$defs"]
+    if set(approval_defs["titleApprovals"]["oneOf"][0]) != {"$ref"}:
+        fail("approval_schema_mismatch")
+    namespaced = [case for case in vectors["validApprovalDocuments"]
+                  if case["document"].get("schema") == 2]
+    if len(namespaced) != 1:
+        fail("namespaced_approval_fixture_missing")
+    malformed_namespaced = copy.deepcopy(namespaced[0]["document"])
+    first_key = next(iter(malformed_namespaced["approvals"]))
+    malformed_namespaced["approvals"][first_key + "="] = malformed_namespaced["approvals"].pop(first_key)
+    try:
+        validate_approval(malformed_namespaced, base, namespaced[0]["logicalName"])
+    except ValueError as error:
+        if str(error) != "invalid_content_key":
+            fail("namespaced_approval_invalid_key_mismatch")
+    else:
+        fail("namespaced_approval_invalid_key_accepted")
+
+    for case in vectors["approvalMigrationCases"]:
+        migrated = migrate_approval_document(approval_base)
+        if migrated != case["expected"] or migrate_approval_document(copy.deepcopy(approval_base)) != migrated:
+            fail(f"{case['name']}: migration mismatch")
+        validate_approval(migrated, base, approval_name)
+        replayed = migrate_approval_document(approval_base, case["replayDestination"])
+        movie_key = content_key({"namespace": "tmdb", "type": "movie", "id": "550"})
+        if replayed["approvals"][movie_key] != case["replayExpectedMovie"]:
+            fail(f"{case['name']}: replay merge mismatch")
+        validate_approval(replayed, base, approval_name)
 
     for case in vectors["invalidApprovalDocuments"]:
         candidate = copy.deepcopy(approval_base)
