@@ -1,0 +1,28 @@
+{
+  "version":1,"minimumLibraryWire":6,"minimumClientVersions":{"apple-tv":1535,"apple-mobile":1535,"web":412},
+  "retry":{"maximumEvents":256,"maximumAgeMillis":86400000,"delaysMillis":[0,60000,300000,1800000,7200000,43200000]},
+  "identity":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"stock:shared"},
+  "video":{"content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"stock:shared"},"id":"stock:shared:s1e2"},
+  "locator":{"type":"series","contentId":"stock:shared","videoId":"stock:shared:s1e2"},
+  "mappingCases":[
+    {"name":"play keeps original video id and millisecond units","event":{"kind":"play","positionMillis":1200,"durationMillis":2400000},"expected":{"resource":"player","type":"series","id":"stock:shared:s1e2","extra":{"action":"start","currentTime":"1200","duration":"2400000"}}},
+    {"name":"paused progress keeps protocol units","event":{"kind":"progress","state":"paused","positionMillis":420000,"durationMillis":2400000},"expected":{"resource":"player","type":"series","id":"stock:shared:s1e2","extra":{"action":"pause","currentTime":"420000","duration":"2400000"}}},
+    {"name":"completion sends stop then explicit watched","events":[{"kind":"progress","state":"stopped","positionMillis":2400000,"durationMillis":2400000},{"kind":"watched"}],"expected":[{"resource":"player","type":"series","id":"stock:shared:s1e2","extra":{"action":"stop","currentTime":"2400000","duration":"2400000"}},{"resource":"library","type":"series","id":"stock:shared","extra":{"action":"watched","videoId":"stock:shared:s1e2"}}]},
+    {"name":"unwatched keeps original content and video ids","event":{"kind":"unwatched"},"expected":{"resource":"library","type":"series","id":"stock:shared","extra":{"action":"unwatched","videoId":"stock:shared:s1e2"}}},
+    {"name":"save maps to library add","event":{"kind":"save","contentOnly":true},"expected":{"resource":"library","type":"series","id":"stock:shared","extra":{"action":"libraryAdd"}}},
+    {"name":"remove maps to library remove","event":{"kind":"remove","contentOnly":true},"expected":{"resource":"library","type":"series","id":"stock:shared","extra":{"action":"libraryRemove"}}}
+  ],
+  "queueCases":[
+    {"name":"offline retry preserves FIFO order","enabledAt":1000,"events":[{"eventId":"save-1","profileId":"owner","addon":"addon:11111111111111111111111111111111","kind":"save","occurredAt":1100,"consentGeneration":3},{"eventId":"remove-1","profileId":"owner","addon":"addon:11111111111111111111111111111111","kind":"remove","occurredAt":1200,"consentGeneration":3}],"results":["offline","timeout","ok","ok"],"expectedCalls":["save-1","save-1","remove-1"],"expectedSettled":["save-1","remove-1"]},
+    {"name":"ambiguous timeout permits duplicate provider delivery","enabledAt":1000,"events":[{"eventId":"progress-1","profileId":"owner","addon":"addon:11111111111111111111111111111111","kind":"progress","occurredAt":1100,"consentGeneration":3}],"results":["timeout","ok"],"expectedCalls":["progress-1","progress-1"],"duplicatePossible":true},
+    {"name":"disabled event is never queued or backfilled","enabledAt":2000,"events":[{"eventId":"before-enable","profileId":"owner","addon":"addon:11111111111111111111111111111111","kind":"play","occurredAt":1900,"consentGeneration":3},{"eventId":"after-enable","profileId":"owner","addon":"addon:11111111111111111111111111111111","kind":"play","occurredAt":2100,"consentGeneration":3}],"results":["ok"],"expectedCalls":["after-enable"]},
+    {"name":"synced replay is not a second producer","enabledAt":1000,"events":[{"eventId":"watch-mutation-7","profileId":"owner","addon":"addon:11111111111111111111111111111111","kind":"watched","occurredAt":1100,"consentGeneration":3,"origin":true},{"eventId":"watch-mutation-7","profileId":"owner","addon":"addon:11111111111111111111111111111111","kind":"watched","occurredAt":1100,"consentGeneration":3,"origin":false}],"results":["ok"],"expectedCalls":["watch-mutation-7"]},
+    {"name":"profile addon parental and guest boundaries prevent leaks","enabledAt":1000,"profileId":"kid","addon":"addon:11111111111111111111111111111111","events":[{"eventId":"owner-1","profileId":"owner","addon":"addon:11111111111111111111111111111111","kind":"play","occurredAt":1100,"consentGeneration":3},{"eventId":"other-addon-1","profileId":"kid","addon":"addon:22222222222222222222222222222222","kind":"play","occurredAt":1200,"consentGeneration":3},{"eventId":"blocked-kid-1","profileId":"kid","addon":"addon:11111111111111111111111111111111","kind":"play","occurredAt":1300,"consentGeneration":3,"policyAllowed":false},{"eventId":"guest-1","profileId":"visitor","addon":"addon:11111111111111111111111111111111","kind":"play","occurredAt":1400,"consentGeneration":3}],"results":[],"expectedCalls":[]}
+  ],
+  "cutoverCases":[
+    {"request":{"product":"apple-tv","clientVersion":1535,"contractVersion":1,"libraryWire":6},"expected":200},
+    {"request":{"product":"web","clientVersion":411,"contractVersion":1,"libraryWire":6},"expected":426},
+    {"request":{"product":"apple-mobile","clientVersion":1535,"contractVersion":0,"libraryWire":6},"expected":426},
+    {"request":{"product":"web","clientVersion":412,"contractVersion":1,"libraryWire":5},"expected":426}
+  ]
+}
