@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import copy
+import hashlib
 import json
 from pathlib import Path
 
@@ -18,6 +19,7 @@ ACTIONS = {
 TARGET_KINDS = {"film", "episode", "season"}
 REFERENCE_STATES = {"active", "completed", "cancelled"}
 LEGACY_ROUTES = {"wanted_replace", "legacy_queue_write", "legacy_provider_control"}
+LEGACY_VALUE_TYPES = {"bool", "int", "string", "strings"}
 
 
 def fail(message="invalid_hearth_jobs"):
@@ -171,8 +173,6 @@ class CommandStore:
             fail()
         allocation = self.allocations[command_id]
         request_id = allocation["requestId"]
-        reference_id = allocation["referenceId"]
-        job_id = allocation["jobId"]
         at = arguments["requestedAt"]
         self.requests[request_id] = {
             "requestId": request_id,
@@ -181,27 +181,46 @@ class CommandStore:
             "status": "active",
             "requestedAt": at,
         }
-        self.references[reference_id] = {
-            "referenceId": reference_id,
-            "requestId": request_id,
-            "jobId": job_id,
-            "status": "active",
-        }
-        self.jobs[job_id] = {
-            "jobId": job_id,
-            "target": copy.deepcopy(arguments["target"]),
-            "state": "queued",
-            "attempt": 1,
-            "actions": ["cancel"],
-            "createdAt": at,
-            "updatedAt": at,
-        }
+        children = allocation["children"]
+        if arguments["kind"] != "season" and len(children) != 1:
+            fail()
+        reference_ids = []
+        job_ids = []
+        for child in children:
+            if set(child) != {"referenceId", "jobId", "target", "state"}:
+                fail()
+            if child["state"] not in {"queued", "wanted"}:
+                fail()
+            validate_target(child["target"])
+            if arguments["kind"] != "season" and child["target"] != arguments["target"]:
+                fail()
+            if arguments["kind"] == "season" and child["target"]["kind"] != "episode":
+                fail()
+            reference_id = child["referenceId"]
+            job_id = child["jobId"]
+            reference_ids.append(reference_id)
+            job_ids.append(job_id)
+            self.references[reference_id] = {
+                "referenceId": reference_id,
+                "requestId": request_id,
+                "jobId": job_id,
+                "status": "active",
+            }
+            self.jobs[job_id] = {
+                "jobId": job_id,
+                "target": copy.deepcopy(child["target"]),
+                "state": child["state"],
+                "attempt": 1,
+                "actions": ["cancel"],
+                "createdAt": at,
+                "updatedAt": at,
+            }
         return {
             "status": 200,
             "result": {
                 "requestId": request_id,
-                "referenceIds": [reference_id],
-                "jobIds": [job_id],
+                "referenceIds": reference_ids,
+                "jobIds": job_ids,
             },
         }
 
@@ -226,17 +245,36 @@ class CommandStore:
         return {"status": 200, "result": {"jobId": job["jobId"], "attempt": job["attempt"]}}
 
     def _cancel(self, arguments):
-        if set(arguments) != {"referenceId", "at"} or not timestamp(arguments["at"]):
+        scope = set(arguments) - {"at"}
+        if set(arguments) not in ({"referenceId", "at"}, {"requestId", "at"}):
             fail()
-        selected = self.references.get(arguments["referenceId"])
+        if len(scope) != 1 or not timestamp(arguments["at"]):
+            fail()
+        if "requestId" in arguments:
+            if arguments["requestId"] not in self.requests:
+                return {"status": 409, "error": "action_not_allowed"}
+            selected = [
+                reference for reference in self.references.values()
+                if reference["requestId"] == arguments["requestId"]
+            ]
+        else:
+            reference = self.references.get(arguments["referenceId"])
+            selected = [] if reference is None else [reference]
         if not selected:
             return {"status": 409, "error": "action_not_allowed"}
         cancelled_references = []
         cancelled_jobs = []
-        if selected["status"] == "active":
-            selected["status"] = "cancelled"
-            cancelled_references.append(selected["referenceId"])
-            request = self.requests[selected["requestId"]]
+        affected_requests = set()
+        affected_jobs = []
+        for reference in selected:
+            affected_requests.add(reference["requestId"])
+            if reference["jobId"] not in affected_jobs:
+                affected_jobs.append(reference["jobId"])
+            if reference["status"] == "active":
+                reference["status"] = "cancelled"
+                cancelled_references.append(reference["referenceId"])
+        for request_id in affected_requests:
+            request = self.requests[request_id]
             request_references = [
                 ref for ref in self.references.values() if ref["requestId"] == request["requestId"]
             ]
@@ -245,9 +283,13 @@ class CommandStore:
                     "completed" if all(ref["status"] == "completed" for ref in request_references)
                     else "cancelled"
                 )
-            job = self.jobs[selected["jobId"]]
+        for job_id in affected_jobs:
+            job = self.jobs[job_id]
             job_references = [ref for ref in self.references.values() if ref["jobId"] == job["jobId"]]
-            if not any(ref["status"] == "active" for ref in job_references) and job["state"] != "completed":
+            if (
+                not any(ref["status"] == "active" for ref in job_references)
+                and job["state"] not in {"completed", "cancelled"}
+            ):
                 job["state"] = "cancelled"
                 job["actions"] = []
                 job["updatedAt"] = arguments["at"]
@@ -262,80 +304,194 @@ class CommandStore:
         }
 
 
+def deterministic_id(prefix, cutover_id, source_key):
+    digest = hashlib.sha256(canonical([prefix, cutover_id, source_key]).encode()).hexdigest()[:16]
+    return f"{prefix}_{digest}"
+
+
+def stamped_value(values, name):
+    entry = values.get(name)
+    return None if entry is None else next(iter(entry["value"].values()))
+
+
+def validate_legacy_row(row):
+    if not isinstance(row, dict) or set(row) != {"kind", "schema", "name", "values"}:
+        fail("invalid_legacy_row")
+    if row["kind"] != "set" or row["schema"] != 2 or not row["name"].startswith("download:"):
+        fail("invalid_legacy_row")
+    parts = row["name"].split(":")
+    if len(parts) != 5 or parts[1] not in {"movie", "tv"}:
+        fail("invalid_legacy_row")
+    for entry in row["values"].values():
+        if not isinstance(entry, dict) or set(entry) != {"value", "at"}:
+            fail("invalid_legacy_row")
+        if not isinstance(entry["value"], dict) or len(entry["value"]) != 1:
+            fail("invalid_legacy_row")
+        if next(iter(entry["value"])) not in LEGACY_VALUE_TYPES:
+            fail("invalid_legacy_row")
+        stamp = entry["at"]
+        if not isinstance(stamp, list) or len(stamp) != 3 or not timestamp(stamp[0]):
+            fail("invalid_legacy_row")
+    return parts
+
+
+def validate_legacy_lease(row):
+    if not isinstance(row, dict) or set(row) != {"kind", "schema", "name", "values"}:
+        fail("invalid_legacy_lease")
+    if row["kind"] != "set" or row["schema"] != 2 or row["name"] != "download-lease":
+        fail("invalid_legacy_lease")
+    if set(row["values"]) != {"lease"}:
+        fail("invalid_legacy_lease")
+    lease = row["values"]["lease"]
+    if set(lease) != {"value", "at"} or set(lease["value"]) != {"strings"}:
+        fail("invalid_legacy_lease")
+    if len(lease["value"]["strings"]) != 2 or len(lease["at"]) != 3:
+        fail("invalid_legacy_lease")
+
+
+def legacy_meaning(row, observations):
+    parts = validate_legacy_row(row)
+    values = row["values"]
+    coordinate = ":".join(parts[1:])
+    media_type, media_id, season, episode = parts[1:]
+    if media_type == "movie":
+        target = {"kind": "film", "ref": f"legacy-content:movie:{media_id}"}
+        request_key = f"direct:{row['name']}"
+        request_target = target
+    else:
+        target = {"kind": "episode", "ref": f"legacy-content:{coordinate}"}
+        request_key = f"season:{media_type}:{media_id}:{season}"
+        request_target = {"kind": "season", "ref": f"legacy-content:{media_type}:{media_id}:{season}"}
+    release = stamped_value(values, "release")
+    exhausted = stamped_value(values, "exhausted") is True
+    announced = stamped_value(values, "announced") is True
+    queued_at = stamped_value(values, "queuedAt")
+    if queued_at is None:
+        if stamped_value(values, "removed") is not True:
+            fail("invalid_legacy_row")
+        state = "cancelled"
+        requested_at = values["removed"]["at"][0]
+    else:
+        if not timestamp(queued_at) or not (release or exhausted):
+            fail("invalid_legacy_row")
+        requested_at = queued_at
+        observation = observations.get(row["name"])
+        if exhausted and release is None:
+            state = "wanted"
+        elif announced or (observation and observation["answer"]["kind"] == "ready"):
+            state = "completed"
+        elif observation and observation["answer"]["kind"] == "preparing":
+            state = "active"
+        else:
+            state = "queued"
+    return {
+        "requestKey": request_key,
+        "requestTarget": request_target,
+        "target": target,
+        "state": state,
+        "requestedAt": requested_at,
+    }
+
+
 def convert(conversion):
-    if conversion["marker"]["phase"] != "freezing":
+    marker = conversion["marker"]
+    if marker["phase"] != "freezing" or marker["conversion"] != {"state": "pending"}:
         fail()
-    allocations = conversion["allocations"]
+    if {fence["state"] for fence in marker["fences"].values()} != {"acknowledged"}:
+        fail("legacy_fence_not_acknowledged")
+    validate_legacy_lease(conversion["legacyLeaseRow"])
+    observations = {}
+    for receipt in conversion["probeReceipts"]:
+        if set(receipt) != {"rowName", "operationId", "observedAt", "answer"}:
+            fail("invalid_probe_receipt")
+        if (
+            not opaque(receipt["rowName"])
+            or not opaque(receipt["operationId"])
+            or not timestamp(receipt["observedAt"])
+            or receipt["answer"] not in ({"kind": "preparing"}, {"kind": "ready"})
+            or receipt["rowName"] in observations
+        ):
+            fail("invalid_probe_receipt")
+        observations[receipt["rowName"]] = receipt
     groups = {}
     jobs = []
     references = []
     adoptions = []
-    state_map = {
-        "queued": "queued",
-        "wanted": "wanted",
-        "active": "active",
-        "completed": "completed",
-        "cancelled": "cancelled",
-    }
-    for item in conversion["legacyItems"]:
-        group = item["requestGroup"]
-        groups.setdefault(group, []).append(item)
-        state = state_map[item["legacyState"]]
-        job_id = allocations["jobs"][item["legacyId"]]
-        reference_status = state if state in {"completed", "cancelled"} else "active"
+    receipts = []
+    cutover_id = marker["cutoverId"]
+    for row in conversion["legacyRows"]:
+        meaning = legacy_meaning(row, observations)
+        groups.setdefault(meaning["requestKey"], []).append(meaning)
+        request_id = deterministic_id("req", cutover_id, meaning["requestKey"])
+        job_id = deterministic_id("job", cutover_id, row["name"])
+        reference_id = deterministic_id("ref", cutover_id, row["name"])
+        state = meaning["state"]
         references.append({
-            "referenceId": allocations["references"][item["legacyId"]],
-            "requestId": allocations["requests"][group],
+            "referenceId": reference_id,
+            "requestId": request_id,
             "jobId": job_id,
-            "status": reference_status,
+            "status": state if state in {"completed", "cancelled"} else "active",
         })
         jobs.append({
             "jobId": job_id,
-            "target": copy.deepcopy(item["target"]),
+            "target": meaning["target"],
             "state": state,
             "attempt": 1,
             "actions": copy.deepcopy(ACTIONS[state]),
-            "createdAt": item["requestedAt"],
+            "createdAt": meaning["requestedAt"],
             "updatedAt": conversion["activatedAt"],
         })
+        adoption_id = None
         if state == "active":
-            allocated = allocations["adoptions"][item["legacyId"]]
+            adoption_id = deterministic_id("adopt", cutover_id, row["name"])
             adoptions.append({
-                "adoptionId": allocated["adoptionId"],
+                "adoptionId": adoption_id,
                 "jobId": job_id,
                 "state": "pending",
-                "operationId": allocated["operationId"],
+                "operationId": deterministic_id("op", cutover_id, row["name"]),
             })
+        receipts.append({
+            "sourceName": row["name"],
+            "sourceRevision": conversion["legacySnapshotRevision"],
+            "classification": state,
+            "requestId": request_id,
+            "referenceId": reference_id,
+            "jobId": job_id,
+            "adoptionId": adoption_id,
+        })
     requests = []
-    for group, items in groups.items():
-        first = items[0]
-        request_target = copy.deepcopy(first.get("requestTarget", first["target"]))
-        statuses = {item["legacyState"] for item in items}
+    for request_key, items in groups.items():
+        statuses = {item["state"] for item in items}
         if statuses & {"queued", "wanted", "active"}:
             request_status = "active"
         elif statuses == {"completed"}:
             request_status = "completed"
         else:
             request_status = "cancelled"
+        target = items[0]["requestTarget"]
         requests.append({
-            "requestId": allocations["requests"][group],
-            "kind": request_target["kind"],
-            "target": request_target,
+            "requestId": deterministic_id("req", cutover_id, request_key),
+            "kind": target["kind"],
+            "target": target,
             "status": request_status,
             "requestedAt": min(item["requestedAt"] for item in items),
         })
+    receipt_hash = hashlib.sha256(canonical(receipts).encode()).hexdigest()
     return {
         "marker": {
-            "cutoverId": conversion["marker"]["cutoverId"],
+            "cutoverId": cutover_id,
             "phase": "active",
-            "minimumClientGeneration": conversion["marker"]["minimumClientGeneration"],
+            "minimumClientGeneration": marker["minimumClientGeneration"],
             "legacySnapshotRevision": conversion["legacySnapshotRevision"],
+            "fences": copy.deepcopy(marker["fences"]),
+            "conversion": {"state": "committed", "receiptHash": receipt_hash},
             "activatedAt": conversion["activatedAt"],
         },
         "requests": requests,
         "references": references,
         "jobs": jobs,
         "adoptions": adoptions,
+        "migrationReceipts": receipts,
     }
 
 
@@ -352,6 +508,11 @@ def adoption_recovery(vector, replacement_operation_id=None):
             if operation_id != adoption["operationId"]:
                 fail("second_adoption_operation")
             adoption["state"] = "consumed"
+            adoption["response"] = copy.deepcopy(step["response"])
+        elif event == "repeat_adoption":
+            operation_id = replacement_operation_id or step["operationId"]
+            if operation_id != adoption["operationId"]:
+                fail("second_adoption_operation")
         else:
             fail()
         if replacement_operation_id is None and adoption != step["expected"]:
@@ -376,6 +537,119 @@ def shared_work_results(vector):
             "releasedWorkReference": selected["workReferenceId"],
             "cancelProviderWork": not active,
             "remainingActiveWorkReferences": active,
+        })
+    return results
+
+
+def fence_results(vector):
+    marker = copy.deepcopy(vector["initial"])
+    results = []
+    for step in vector["steps"]:
+        event = step["event"]
+        if event == "begin_freezing":
+            marker["phase"] = "freezing"
+            marker["fences"] = {
+                "edge": {"state": "pending"},
+                "legacyScheduler": {"state": "pending"},
+            }
+        elif event in {"ack_edge", "ack_legacy_scheduler"}:
+            name = "edge" if event == "ack_edge" else "legacyScheduler"
+            marker["fences"][name] = {"state": "acknowledged", "at": step["at"]}
+        elif event == "hearth_restart":
+            pass
+        elif event == "activate":
+            if any(fence["state"] != "acknowledged" for fence in marker["fences"].values()):
+                fail("legacy_fence_not_acknowledged")
+            marker["phase"] = "active"
+        else:
+            fail()
+        authority = {
+            "legacyScheduler": marker["phase"] == "legacy",
+            "hearthScheduler": marker["phase"] == "active",
+        }
+        results.append({"marker": copy.deepcopy(marker), "authority": authority})
+    return results
+
+
+def conversion_recovery_results(vector, conversion):
+    candidate = None
+    durable = None
+    results = []
+    for step in vector["steps"]:
+        event = step["event"]
+        allocated = False
+        if event == "attempt_conversion":
+            candidate = convert(conversion)
+            allocated = True
+        elif event == "crash_before_commit":
+            candidate = None
+        elif event == "restart_and_roll_forward":
+            candidate = convert(conversion)
+            allocated = True
+        elif event == "commit":
+            if candidate is None:
+                fail()
+            durable = copy.deepcopy(candidate)
+        elif event == "restart_after_commit":
+            candidate = None
+        elif event == "repeat_conversion":
+            if durable is None:
+                fail()
+        else:
+            fail()
+        visible = durable or candidate
+        results.append({
+            "durableState": "committed" if durable else "pending",
+            "receiptHash": None if visible is None else visible["marker"]["conversion"]["receiptHash"],
+            "requestIds": [] if visible is None else [item["requestId"] for item in visible["requests"]],
+            "allocatedThisStep": allocated,
+        })
+    return results
+
+
+def ownership_results(vector):
+    jobs = {job["jobId"]: copy.deepcopy(job) for job in vector["initial"]["jobs"]}
+    work_references = {
+        reference["workReferenceId"]: copy.deepcopy(reference)
+        for reference in vector["initial"]["workReferences"]
+    }
+    results = []
+    for event in vector["events"]:
+        job = jobs[event["jobId"]]
+        released_work_reference = None
+        if event["type"] == "cancel_request_reference":
+            reference = next(
+                ref for ref in job["requestReferences"]
+                if ref["referenceId"] == event["referenceId"]
+            )
+            reference["status"] = "cancelled"
+        elif event["type"] == "replace_playback_owner":
+            job["playbackOwners"].remove(event["remove"])
+            job["playbackOwners"].append(event["add"])
+        elif event["type"] == "release_playback_owner":
+            job["playbackOwners"].remove(event["owner"])
+        else:
+            fail()
+        active_request = any(
+            reference["status"] == "active" for reference in job["requestReferences"]
+        )
+        if not active_request and not job["playbackOwners"] and job["state"] != "completed":
+            job["state"] = "cancelled"
+            work_reference = work_references[job["workReferenceId"]]
+            work_reference["status"] = "released"
+            released_work_reference = work_reference["workReferenceId"]
+        active_work = sorted(
+            reference["workReferenceId"]
+            for reference in work_references.values()
+            if reference["status"] == "active"
+        )
+        results.append({
+            "jobId": job["jobId"],
+            "jobState": job["state"],
+            "activePlaybackOwners": copy.deepcopy(job["playbackOwners"]),
+            "releasedWorkReference": released_work_reference,
+            "cancelProviderWork": not active_work,
+            "remainingActiveWorkReferences": active_work,
         })
     return results
 
@@ -436,10 +710,16 @@ def main():
         "lease", "identity", "url", "proxyHeaders", "tried", "candidates", "retries",
         "race", "reannounced", "providerPoll", "progress", "rate", "eta", "seeds", "peers"
     }
-    assert not forbidden & set(walk_keys(converted))
-    assert set(conversion["discardedFields"]) >= {
-        "lease", "release.identity", "release.url", "release.proxyHeaders", "tried", "candidates",
-        "retries", "race", "reannounced", "providerPoll", "progress", "rate", "eta", "seeds", "peers"
+    execution_state = {
+        "requests": converted["requests"],
+        "references": converted["references"],
+        "jobs": converted["jobs"],
+        "adoptions": converted["adoptions"],
+    }
+    assert not forbidden & set(walk_keys(execution_state))
+    assert set(conversion["discardedStoredFields"]) == {
+        "lease", "release.identity", "release.url", "tried", "candidates", "retries", "race",
+        "reannounced", "progress"
     }
 
     adoption_recovery(vectors["adoptionRecovery"])
@@ -452,6 +732,21 @@ def main():
         assert str(error) == "second_adoption_operation"
     else:
         raise AssertionError("a second adoption operation was accepted")
+
+    fence = vectors["legacyFenceTransitions"]
+    assert fence_results(fence) == [step["expected"] for step in fence["steps"]]
+    premature = vectors["legacyFencePrematureActivation"]
+    try:
+        fence_results(premature)
+    except ValueError as error:
+        assert str(error) == premature["steps"][-1]["expectedError"]
+    else:
+        raise AssertionError("Hearth activated before the legacy scheduler fence acknowledged")
+
+    recovery = vectors["conversionRecovery"]
+    assert conversion_recovery_results(recovery, conversion) == [
+        step["expected"] for step in recovery["steps"]
+    ]
 
     authority = vectors["schedulerAuthority"]
     assert [entry["phase"] for entry in authority] == ["legacy", "freezing", "active"]
@@ -470,6 +765,11 @@ def main():
         work_reference["workId"] == shared["workId"]
         for work_reference in shared["workReferences"]
     )
+    assert len({request["requestId"] for request in shared["requests"]}) == 1
+    assert len({request["jobId"] for request in shared["requests"]}) == len(shared["requests"])
+
+    ownership = vectors["playbackOwnershipCancellation"]
+    assert ownership_results(ownership) == [event["expected"] for event in ownership["events"]]
 
     for case in vectors["compatibility"]:
         assert gate(case, vectors["minimumClientGeneration"]) == case["expected"], case["name"]
@@ -477,7 +777,8 @@ def main():
     print(
         "hearth-jobs-v1: "
         f"{len(vectors['recordCases'])} states, {len(vectors['commandCases'])} command cases, "
-        f"{len(converted['jobs'])} converted jobs, {len(vectors['compatibility'])} cutover gates"
+        f"{len(converted['jobs'])} converted jobs, {len(vectors['compatibility'])} cutover gates, "
+        f"{len(ownership['events'])} ownership transitions"
     )
     return 0
 

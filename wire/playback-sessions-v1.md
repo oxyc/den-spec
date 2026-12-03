@@ -129,6 +129,13 @@ so session close may cancel/release its job. Implementations deduplicate equival
 identities, ownership and idempotency rules remain true. `start` and `replace` authorize their own internal
 preparation; they do not additionally require the caller to hold `prepare`.
 
+When `jobId` names a Hearth-jobs-v1 job, `preparation:<preparationHandle>` and `session:<sessionId>` are durable
+owners in that contract's last-owner decision. Creating/adopting a preparation and registering its owner are one
+transaction; starting from it adds the session owner before the preparation owner can be released. A Hearth request
+or season cancellation therefore cannot stop the job or its shared provider work while either playback owner
+remains. Conversely, playback close does not stop work still owned by an active Hearth request/reference. This
+ownership link carries no Hearth command authority: playback retry/close remains authorized by this contract.
+
 ## 5. Representation and delivery
 
 A preparation or session representation contains:
@@ -178,7 +185,9 @@ session endpoint controls the failed session that owns the same kind of preparat
 `POST /playback/sessions/{sessionId}/close` requires `close` and `requestId`. It revokes delivery URLs, releases
 session ownership and returns `{"closed":true,"sessionId":"session-a","v":1}`. Exact replay has the same answer;
 later control requests return `410 {"error":"session_closed","v":1}`. Closing never writes a playback receipt or
-changes its identity; terminal evidence does that through the receipt contract.
+changes its identity; terminal evidence does that through the receipt contract. Releasing a playback owner cancels
+the preparation job only when it was the last request/reference/preparation/session owner, and releases provider
+work only when that job was also its last work reference (Hearth-jobs-v1 §2).
 
 ## 6. Neutral failure
 

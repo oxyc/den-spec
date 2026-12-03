@@ -61,10 +61,12 @@ A **request** is the user's durable intent and history:
 ```
 
 `kind` and `target.kind` are `film`, `episode` or `season`; `target.ref` is a content reference from the content
-contract and remains opaque here. Request status is `active`, `completed` or `cancelled`. A season stays one request
-and gains a request reference for each episode: an unaired or unresolved episode may have a `wanted` job while a
-sibling is active or completed. Discovery of another episode appends a reference to that same request; it does not
-replace the request or its prior history.
+contract and remains opaque here. Request status is `active`, `completed` or `cancelled`. A season is durable user
+intent over episodes, not an opaque season execution job: it stays one request and gains one request reference and
+one episode job for each episode. An unaired or unresolved episode may have a `wanted` job while a sibling is active
+or completed. Discovery of another episode atomically appends its reference/job to that same request; it does not
+replace the request, reuse a sibling reference, or discard prior history. Provider work may still be shared by
+those episode jobs under *Work references* below.
 
 A **request reference** is the durable join from intent to execution:
 
@@ -113,16 +115,25 @@ client sends only an advertised action and refreshes after any conflict. Playbac
 capabilities are obtained through the source/playback contracts; a completed job does not turn its id or an old URL
 into a playback capability.
 
-### Work references
+### Work references and owners
 
 Hearth may let several jobs share provider work, such as episodes in one season release. It records each membership
 as a private durable **work reference** containing opaque `workId`, `workReferenceId` and `jobId`. None is a provider
 release identity and none is returned in the client job projection.
 
-Cancelling a request reference cancels a job only when that job has no other active request reference. Cancelling a
-job releases its work reference. Hearth may cancel the underlying provider work only when no active work reference
-remains. Thus cancelling one episode never cancels shared work still needed by a sibling. Completion releases or
-completes the references by the same rule.
+An active request reference is one job owner. Playback-sessions-v1 adds durable preparation and live session owners
+to the same job; those are not a second kind of job or scheduler. Playback registers an owner in the same durable
+transaction that creates/adopts the preparation, and releases it only when the corresponding preparation/session
+close or replacement commits. Authorization expiry prevents new control but does not silently erase an existing
+live session owner; playback closes or expires it by its own contract.
+
+Cancelling a request reference cancels a job only when that job has no other active request reference **and** no
+playback owner. Closing playback cancels a non-completed job only after the last request/preparation/session owner is
+gone. Cancelling a job releases its work reference. Hearth may cancel the underlying provider work only when no
+active work reference remains; a work reference remains active while its job has any owner. Thus cancelling one
+episode never cancels shared work still needed by a sibling or an authorized preparation, and cancelling a season
+request cannot stop work serving a live playback session. Completion releases or completes the references by the
+same rule. Owner changes, job cancellation and work-reference release are one durable transaction.
 
 ## 3. Commands and idempotency
 
@@ -143,16 +154,20 @@ returns the stored result, including the same request, reference and job ids, wi
 with a different payload returns HTTP 409 `command_id_conflict`. A command naming another or retired `cutoverId`
 returns HTTP 409 `cutover_changed` without a side effect.
 
-- **`start`** takes `kind` and `target`. It creates a request, request reference and `queued` job. A season start
-  creates the one season request and its currently known episode references/jobs; unavailable episodes are `wanted`.
-  Hearth may attach another request for the same target to an existing non-cancelled job, but this does not merge the
-  request histories.
+- **`start`** takes `kind` and `target`. For a film or episode it creates a request, request reference and `queued`
+  job. For a season it creates one season request and, in the same command transaction, a distinct reference/job for
+  every currently known episode; executable episodes are `queued` and unavailable episodes are `wanted`. The result
+  contains every created reference/job id in episode order. Exact command replay returns those arrays unchanged and
+  cannot allocate another episode job. Hearth may attach another request for the same episode target to an existing
+  non-cancelled job, but this does not merge request histories.
 - **`retry`** takes `jobId` and an active `referenceId`. It is accepted only when the job advertises `retry`. It
   keeps `jobId`, advances `attempt`, clears progress, moves to `queued` and preserves every reference.
-- **`cancel`** takes either `requestId` (the whole request) or `referenceId` (one child). It marks the selected
-  active references cancelled. A job with another active request reference continues unchanged. Otherwise it moves
-  to `cancelled`, drops its progress and releases its private work reference under the shared-work rule above.
-  Cancelling an already cancelled scope is a successful no-op; completed history is never rewritten as cancelled.
+- **`cancel`** takes exactly one of `requestId` (the whole request) or `referenceId` (one child), plus its command
+  time. Whole-request cancellation selects all active references transactionally; for a season this is every active
+  episode child, not one synthetic season job. A job with another active request reference or a playback owner
+  continues unchanged. Otherwise it moves to `cancelled`, drops its progress and releases its private work reference
+  under the last-owner/shared-work rule above. Cancelling an already cancelled scope is a successful no-op;
+  completed references and jobs remain completed history.
 
 An action/state conflict returns HTTP 409 `action_not_allowed` and the current records. Such a result is stored for
 that command id, so losing and repeating the response cannot later apply the command to a different state.
@@ -170,7 +185,8 @@ the same work rather than creating a second job.
 
 ## 5. One-time conversion and scheduler cutover
 
-The cutover marker is owned and written only by Hearth:
+The cutover marker is owned and written only by Hearth. The marker durably records both fence acknowledgements and
+conversion state; an acknowledgement is never inferred from service reachability:
 
 ```json
 {
@@ -178,6 +194,8 @@ The cutover marker is owned and written only by Hearth:
   "phase":"active",
   "minimumClientGeneration":1,
   "legacySnapshotRevision":"legacy_rev_42",
+  "fences":{"edge":{"state":"acknowledged","at":1796200900000},"legacyScheduler":{"state":"acknowledged","at":1796200950000}},
+  "conversion":{"state":"committed","receiptHash":"eeb4a7…"},
   "activatedAt":1796201000000
 }
 ```
@@ -187,12 +205,15 @@ marker. The coordinated release proceeds as follows:
 
 1. Compatible Hearth and Edge builds are deployed and the controlled Apple TV is updated while `legacy` still
    owns execution. New job mutations are not yet offered.
-2. Hearth creates one durable `cutoverId` in `freezing`. Edge fences every household mutation from an older client
-   and every legacy queue mutation; Hearth fences legacy provider commands. Each service drains commands accepted
-   before its fence and acknowledges the same cutover id. During this phase neither scheduler may begin work.
-3. After both acknowledgements, Hearth reads the final frozen legacy revision and converts it in one durable commit.
-   That commit installs the requests, references, jobs, work references, canonical conversion map and `active`
-   marker together.
+2. Hearth creates one durable `cutoverId` in `freezing` with `edge` and `legacyScheduler` fences `pending`. This
+   transition immediately removes legacy scheduler authority. Edge fences every household mutation from an older
+   client and every legacy queue mutation; Hearth fences legacy provider commands. Each service drains commands
+   accepted before its fence and durably acknowledges the same cutover id. A crash preserves each acknowledgement;
+   neither scheduler may begin work while either is pending or while conversion is pending.
+3. Only after both acknowledgements, Hearth reads the named final frozen legacy revision and converts it in one
+   durable commit. That commit installs the requests, references, jobs, work references, per-row migration receipts,
+   adoption records and `active` marker with `conversion.state=committed`. The marker's `receiptHash` covers the
+   ordered receipts, so restart can distinguish an installed conversion from an uncommitted attempt.
 4. Only `active` authorizes Hearth's scheduler and v1 commands. The old scheduler and mutations are never
    re-enabled. A crash in `freezing` rolls forward using the same cutover id; replaying conversion returns the stored
    map and cannot allocate another job.
@@ -202,6 +223,18 @@ operating one item. There is no dual-write interval. A failed deployment may lea
 but it cannot restore the old writer after `freezing` or run both schedulers.
 
 ### What converts
+
+The conversion input is the final library-v4 snapshot itself: schema-2 `set:download:<content>` rows, the
+`set:download-lease` row, and durable probe receipts captured during the frozen barrier. It does not contain a
+made-up `legacyState`, `requestGroup`, caller-supplied allocation table or reconstructed client object. Hearth
+validates and interprets the exact library-v4 §17 values and stamps:
+
+- a row with `queuedAt` and `release`, but no completed/active receipt, is `queued`;
+- a live release whose frozen probe receipt is `preparing` is `active` and gets one adoption record;
+- a live row with `exhausted` and no `release` is `wanted`;
+- a live row with `announced`, or a frozen `ready` probe receipt, is `completed`; and
+- a tombstone holding only `removed` is `cancelled`. Values older than `removed` have already been removed by the
+  library-v4 merge and cannot be resurrected by conversion.
 
 The final snapshot produces the following durable meaning:
 
@@ -214,19 +247,38 @@ The final snapshot produces the following durable meaning:
 - a removal/cancellation becomes cancelled request history. It is not resurrected merely because provider work is
   still visible.
 
-Conversion preserves targets, request grouping, original request time, cancellation and completed history. It
+For each film row Hearth creates a film request. It groups TV episode rows by their exact legacy
+`(mediaId, season)` coordinate into one season request with one reference/job per row; this is the only grouping
+available in library-v4, where a season is one row per episode. A row name and the frozen `cutoverId` are the stable
+source keys. Hearth allocates every request, reference, job, adoption and provider operation id by its specified
+domain-separated deterministic allocator over those keys: `prefix + "_" + first16hex(SHA-256(JCS([prefix,
+cutoverId, sourceKey])))`. A request source key is `direct:<row-name>` for a film or
+`season:tv:<mediaId>:<season>` for TV; every other source key is the exact row name. Allocation is Hearth-owned:
+clients and conversion inputs never supply output ids (the expected vector output asserts them). Re-running before
+commit yields the same ids, and after commit returns the stored receipts.
+
+Each migration receipt names the source row and snapshot revision, its neutral classification and the exact
+request/reference/job/adoption ids (nullable when no adoption exists). Conversion preserves targets, request
+grouping, original `queuedAt` (or the tombstone stamp), cancellation and completed history. It
 deliberately discards the distributed lease and its clocks, release identity and ticket, temporary URLs and proxy
 headers, tried/candidate/ranking data, retries/backoff, race entries and stage, reannounce flags, provider polling
 answers, progress/rate/ETA/seeds/peers, and local scheduler clocks. These are execution mechanics, not user intent.
+Proxy headers and live probe figures were never library-v4 row values; conversion does not invent them when they are
+absent. The vectors' discarded stored-field list contains only values actually present in its exact legacy rows.
 
 An in-progress conversion job gets a durable adoption operation with state `pending`, `in_flight` or `consumed`.
 Before its only logical recheck-or-restart, Hearth stores `in_flight` and a stable operation id. A lost response or
-restart repeats/reconciles that operation id and the same job. Once the result is known it stores `consumed`; it
-never grants another adoption operation. Ordinary later user retry follows §3 and is not a second cutover adoption.
+restart repeats/reconciles that operation id and the same job. Once the result is known it atomically stores
+`consumed` and the response; repeating adoption returns that stored response without another provider operation.
+It never grants another adoption operation. Ordinary later user retry follows §3 and is not a second cutover
+adoption. A crash before the conversion commit leaves `conversion.state=pending` and rolls forward from the same
+snapshot/cutover; a crash after it observes the committed marker and receipts and performs no allocations.
 
 ## 6. Vectors
 
-`../vectors/hearth-jobs-v1.json` is executable evidence for the record shapes and actions, start/retry/cancel
-idempotency, lost responses and restarts, queued/wanted/active/completed/cancelled/season conversion, discarded
-execution fields, marker replay, old-client and stale-Web gates, legacy `/wanted` refusal, adoption recovery, and
-shared-work cancellation. Validate it with `python3 tools/validate_hearth_jobs.py`.
+`../vectors/hearth-jobs-v1.json` is executable evidence for the record shapes and actions, whole-request and
+per-reference cancellation, per-episode season start/retry/cancel idempotency, lost responses and restarts, exact
+library-v4 queued/wanted/season/completed/cancelled rows, deterministic allocation and migration receipts,
+discarded execution fields, explicit fence acknowledgement/replay, old-client and stale-Web gates, legacy
+`/wanted` refusal, repeated adoption response, and request/playback/work last-owner cancellation. Validate it with
+`python3 tools/validate_hearth_jobs.py`.
