@@ -43,12 +43,13 @@ than `1`, an unknown `action`, or an invalid minimum is unsupported, never permi
 
 ## 2. Identities
 
-All v1 ids are opaque ASCII strings of 1–128 characters. Their prefixes in examples are explanatory, not syntax.
-Clients compare an id only with another id from the same field.
+Playback-owned v1 ids are opaque ASCII strings of 1–128 characters. The shared `sourceOptionId` instead keeps
+the exact format and lifetime defined by source presentation v1 (#116). Prefixes in examples are explanatory, not
+syntax. Clients compare an id only with another id from the same field.
 
 | Value | Lifetime and meaning |
 |---|---|
-| `sourceOptionId` | The exact opaque source-option identity defined by source presentation v1 (#116). It is scoped to the source authority, remains stable across list refreshes while the same option exists, and expires when that option does. It is not media identity or a URL. |
+| `sourceOptionId` | The exact value from the selected stream's `denSource`: an opaque, non-empty identifier scoped to the source authority. It stays stable across list refreshes while the same option exists, MUST NOT be derived from an expiring media URL, and expires when that option does. It is never a content/video id, continuity id, playback-session id, preparation-job id or media URL. |
 | `preparationHandle` | The caller's handle for one durable preparation. It remains usable across retries and a session which adopts it. Possession does not bypass authorization. |
 | `jobId` | The durable worker job behind that preparation. It is status identity, not a handle or credential. |
 | `sessionId` | One controllable playback session. It is stable through renewals, retries, replacement and track changes. |
