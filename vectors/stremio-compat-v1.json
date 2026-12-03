@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "addons": [
+    {
+      "id": "fixture-full", "authority": "addon:11111111111111111111111111111111",
+      "manifest": {"id":"org.den.fixture","version":"1.0.0","name":"Den Fixture","description":"Pinned compatibility fixture","types":["series"],"idPrefixes":["fixture:"],"resources":["catalog","meta","stream","subtitles","player","library",{"name":"calendar-sync","types":["series"]}],"catalogs":[{"type":"series","id":"originals","name":"Originals","extra":[{"name":"search"},{"name":"genre","options":["Drama"]},{"name":"skip"},{"name":"country","isRequired":true},{"name":"mood"}]}],"denReadResources":{"version":1}},
+      "routes": [
+        {"id":"catalog","resource":"catalog","response":{"metas":[{"id":"fixture:shared","type":"series","name":"Harbor Lights","poster":"https://images.invalid/harbor.jpg","denIdentity":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"fixture:shared"}}]},"standardExpected":{"metas":[{"id":"fixture:shared","type":"series","name":"Harbor Lights","poster":"https://images.invalid/harbor.jpg"}]}},
+        {"id":"meta","resource":"meta","response":{"meta":{"id":"fixture:shared","type":"series","name":"Harbor Lights","description":"A coast-town story","videos":[{"id":"fixture:shared:s1e1","title":"Pilot","season":1,"episode":1,"denVideo":{"id":"fixture:shared:s1e1"}}],"denIdentity":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"fixture:shared"}}},"standardExpected":{"meta":{"id":"fixture:shared","type":"series","name":"Harbor Lights","description":"A coast-town story","videos":[{"id":"fixture:shared:s1e1","title":"Pilot","season":1,"episode":1}]} }},
+        {"id":"stream-url-den-extension","resource":"stream","response":{"streams":[{"name":"1080p","description":"Fixture source","url":"https://media.invalid/pilot.mp4","denSource":{"sourceOptionId":"src_fixture","readiness":"ready","actions":["play"],"media":{"container":"mp4"}}}],"denSourcePresentation":{"version":1,"minimumClientVersion":1,"interfaceLocale":"en-US"}},"standardExpected":{"streams":[{"name":"1080p","description":"Fixture source","url":"https://media.invalid/pilot.mp4"}]}},
+        {"id":"subtitles","resource":"subtitles","response":{"subtitles":[{"id":"sub-en","url":"https://subs.invalid/pilot.vtt","lang":"eng","label":"English [CC]","denTrack":{"hearingImpaired":true}}]},"standardExpected":{"subtitles":[{"id":"sub-en","url":"https://subs.invalid/pilot.vtt","lang":"eng","label":"English [CC]"}]}}
+      ],
+      "events": [
+        {"enabled":true,"event":{"kind":"progress","state":"paused","positionMillis":420000,"durationMillis":2400000},"expected":{"resource":"player","type":"series","id":"fixture:shared:s1e1","extra":{"action":"pause","currentTime":"420000","duration":"2400000"}}},
+        {"enabled":true,"event":{"kind":"save"},"expected":{"resource":"library","type":"series","id":"fixture:shared","extra":{"action":"libraryAdd"}}}
+      ]
+    },
+    {"id":"fixture-collision","authority":"addon:22222222222222222222222222222222","manifest":{"id":"org.den.fixture.second","version":"1.0.0","name":"Second Fixture","description":"Reuses a local id","types":["series"],"resources":["catalog"],"catalogs":[{"type":"series","id":"originals","name":"Originals"}]}}
+  ],
+  "identity": {"local":{"type":"series","id":"fixture:shared"},"expected":[{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"fixture:shared"},{"namespace":"addon:22222222222222222222222222222222","type":"series","id":"fixture:shared"}]},
+  "eventContext": {"identity":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"fixture:shared"},"video":{"content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"fixture:shared"},"id":"fixture:shared:s1e1"},"locator":{"type":"series","contentId":"fixture:shared","videoId":"fixture:shared:s1e1"},"contentLocator":{"type":"series","contentId":"fixture:shared"}},
+  "sourceForms": [
+    {"feature":"source.futureLocator","stream":{"futureLocator":"opaque"},"expectedStatus":"declared"},
+    {"feature":"source.externalUrl","stream":{"externalUrl":"https://watch.invalid/title"},"expectedStatus":"recognized"},
+    {"feature":"source.ytId","stream":{"ytId":"video-id"},"expectedStatus":"recognized"},
+    {"feature":"source.infoHash","stream":{"infoHash":"0123456789abcdef0123456789abcdef01234567","fileIdx":0},"expectedStatus":"recognized"},
+    {"feature":"source.nzbUrl","stream":{"nzbUrl":"https://media.invalid/title.nzb"},"expectedStatus":"recognized"},
+    {"feature":"source.rarUrls","stream":{"rarUrls":[{"url":"https://media.invalid/title.rar"}]},"expectedStatus":"recognized"},
+    {"feature":"source.zipUrls","stream":{"zipUrls":[{"url":"https://media.invalid/title.zip"}]},"expectedStatus":"recognized"},
+    {"feature":"source.7zipUrls","stream":{"7zipUrls":[{"url":"https://media.invalid/title.7z"}]},"expectedStatus":"recognized"},
+    {"feature":"source.tgzUrls","stream":{"tgzUrls":[{"url":"https://media.invalid/title.tgz"}]},"expectedStatus":"recognized"},
+    {"feature":"source.tarUrls","stream":{"tarUrls":[{"url":"https://media.invalid/title.tar"}]},"expectedStatus":"recognized"},
+    {"feature":"source.url-with-den-extension","stream":{"url":"https://media.invalid/pilot.mp4","denSource":{"sourceOptionId":"src_fixture","readiness":"ready","actions":["play"]}},"endToEndRoute":"stream-url-den-extension","expectedStatus":"tested"}
+  ],
+  "expected": {"addons":2,"routes":4,"events":2,"sourceForms":11}
+}
