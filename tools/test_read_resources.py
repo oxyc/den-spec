@@ -27,12 +27,59 @@ class ReadResourcesVectorsTests(unittest.TestCase):
         addon = read.project_manifest(self.vectors["manifestCase"], self.vectors["support"])
         custom = next(resource for resource in addon["resources"] if resource["name"] == "calendar-sync")
         self.assertEqual(custom["support"], "declared")
+        self.assertNotIn("calendar-sync", self.vectors["support"])
 
     def test_external_url_is_action_not_media(self):
         case = next(case for case in self.vectors["exchanges"] if case["kind"] == "sources")
         projected = read.project_sources(case["input"]["streams"], case["assignedSourceOptionIds"])
         self.assertEqual(projected["externalActions"][0]["kind"], "external")
         self.assertFalse(any("url" in source for source in projected["sources"]))
+
+    def test_den_source_and_legacy_title_are_preserved(self):
+        case = next(case for case in self.vectors["exchanges"] if case["kind"] == "sources")
+        projected = read.project_sources(case["input"]["streams"], case["assignedSourceOptionIds"])
+        self.assertEqual(projected["sources"][0]["sourceOptionId"], "src_provider_1080")
+        self.assertEqual(projected["sources"][0]["readiness"], "preparing")
+        self.assertEqual(projected["sources"][0]["actions"], [])
+        self.assertEqual(projected["sources"][1]["legacyTitle"], "720p · Legacy provider copy")
+
+    def test_live_behavior_and_inline_streams_survive_metadata_projection(self):
+        case = next(case for case in self.vectors["exchanges"] if case["kind"] == "metadata")
+        projected = read.project_item(case["request"]["authority"], case["input"]["meta"], True,
+                                      case["assignedInlineSourceOptionIds"], self.vectors["projectionContext"])
+        self.assertTrue(projected["behavior"]["isLive"])
+        self.assertTrue(projected["behavior"]["hasScheduledVideos"])
+        self.assertEqual(projected["videos"][0]["sources"][0]["sourceOptionId"], "src_inline_live")
+
+    def test_all_operation_envelopes_are_forwarded_exactly(self):
+        for case in self.vectors["exchanges"]:
+            self.assertEqual(read.request_forwarding(case["kind"], case["request"]), case["forwarded"])
+        catalog = next(case for case in self.vectors["exchanges"] if "search" in case["request"]["arguments"])
+        self.assertEqual(catalog["forwarded"]["arguments"]["search"], "harbor lights")
+        subtitle = next(case for case in self.vectors["exchanges"] if case["kind"] == "subtitles")
+        self.assertEqual(set(subtitle["forwarded"]["arguments"]), {"videoHash", "videoSize", "filename"})
+
+    def test_locale_and_profile_policy_cases_are_executable(self):
+        localized, unknown, mature = self.vectors["projectionCases"]
+        actual = read.project_catalog(localized["authority"], localized["input"]["metas"], localized["context"])
+        self.assertEqual(actual["items"][0]["name"], "Hamnljus")
+        for case in (unknown, mature):
+            self.assertEqual(read.project_catalog(case["authority"], case["input"]["metas"], case["context"]),
+                             {"items": []})
+
+    def test_product_minimum_contract_and_wire_cutover_cases(self):
+        for case in self.vectors["cutoverCases"]:
+            self.assertEqual(read.cutover(case["request"], self.vectors), case["expected"], case["name"])
+        self.assertNotEqual(self.vectors["minimumClientVersions"]["apple-tv"],
+                            self.vectors["minimumClientVersions"]["web"])
+
+    def test_meta_links_are_distinct_from_external_links_and_standard_fields_survive(self):
+        case = next(case for case in self.vectors["exchanges"] if case["kind"] == "metadata")
+        projected = read.project_item(case["request"]["authority"], case["input"]["meta"], True,
+                                      case["assignedInlineSourceOptionIds"], self.vectors["projectionContext"])
+        self.assertEqual([link["action"]["kind"] for link in projected["links"]],
+                         ["external", "catalog", "external"])
+        self.assertEqual(projected["trailers"], [{"source": "harbor-trailer", "type": "Trailer"}])
 
 
 if __name__ == "__main__":

@@ -9,10 +9,13 @@ of those transport details becomes client policy. Activity resources are outside
 ## 1. Cutover and projection context
 
 Every request advertises `x-den-read-resources: 1`, product and positive safe-integer build in `x-den-client` and
-`x-den-client-version`, and the selected profile and BCP-47 interface locale. `GET /read/capabilities` returns
-`{"v":1,"readResources":1,"minimumClientVersion":<build>,"minimumLibraryWire":6}` for that product.
-An older build, unsupported contract, or library below wire 6 receives HTTP 426 with the same versions plus
-`{"error":"update_required"}`. Once activated there is no legacy projection or dual write.
+`x-den-client-version`, `x-den-library-wire: 6`, and the selected profile and BCP-47 interface locale. Products are
+`apple-tv`, `apple-mobile`, and `web`; their build numbers are independent. `GET /read/capabilities` selects the
+product's entry in the vectors' `minimumClientVersions` and returns
+`{"v":1,"readResources":1,"minimumClientVersion":<product build>,"minimumLibraryWire":6}`.
+An older product build, any contract other than exactly 1, or library below wire 6 receives HTTP 426 with the same
+versions plus `{"error":"update_required"}`. The named `cutoverCases` are executable evidence for every branch.
+Once activated there is no legacy projection or dual write.
 
 The trusted gateway resolves the selected profile to an exact projection context:
 
@@ -23,7 +26,8 @@ The trusted gateway resolves the selected profile to an exact projection context
 Hearth validates this context against the authenticated profile. It applies profiles-v1 maturity and approval
 rules before returning catalog, metadata, video, stream, subtitle, or direct-open results. Every projection and
 cache key includes the exact locale, profile id, policy values, policy revision, and applicable Kid approval.
-Display text is localized for `interfaceLocale`; clients never parse it into policy.
+Display text is localized for `interfaceLocale`; clients never parse it into policy. The named `projectionCases`
+prove both locale selection and allow/block policy results rather than merely checking that context keys exist.
 
 ## 2. Addon and capabilities
 
@@ -50,7 +54,9 @@ Every declared resource is visible with its original name, types and id prefixes
 
 Only `executable` and `tested` resources may be invoked. State is never upgraded merely because a manifest
 declares a familiar name. Unsupported custom resources therefore remain visible instead of being silently
-claimed. The compatibility matrix names its fixture evidence; missing evidence cannot produce `tested`.
+claimed. An unrecognized declared resource defaults to `declared`; projection must not require its name to appear
+in a recognized-resource lookup table. The compatibility matrix names its fixture evidence; missing evidence
+cannot produce `tested`.
 The vectors state the required target matrix; an implementation advertises `tested` only after replaying that
 evidence through its real adapter, Hearth route and client.
 
@@ -67,23 +73,41 @@ content is that exact identity and whose `id` is the original video id. A missin
 means an empty `external` array; it never drops or re-keys the item. Equal local type/id values from two addon
 authorities never collide.
 
-Neutral operations are `catalog`, `metadata`, `sources`, and `subtitles`. A catalog request names authority,
-catalog id/type and `arguments`. Other requests carry the stable content/video identity plus the mutable addon
-locator from content-identity-v1. Hearth alone turns the locator into today's configured upstream request.
+Neutral operations are `catalog`, `metadata`, `sources`, and `subtitles`. Their complete envelopes are:
+
+| Operation | Required request members |
+|---|---|
+| `catalog` | `authority`, `catalogId`, `type`, `arguments` |
+| `metadata` | `authority`, content `identity`, `locator`, `arguments` |
+| `sources` | `authority`, content `identity`, video `identity`, `locator`, `arguments` |
+| `subtitles` | `authority`, content `identity`, video `identity`, `locator`, `arguments` |
+
+The vectors spell content `identity` as `content` and video `identity` as `video`. The mutable `locator` is exactly
+content-identity-v1's `{addon,type,id}`; its `addon` equals `authority`, and stable nested identities retain that
+authority even when locator ids differ. `arguments` is always present, including when empty. Catalog extras and
+source/subtitle hints such as `search`, `skip`, `videoHash`, `videoSize`, and `filename` survive unchanged. Every
+exchange contains an exact `forwarded` envelope, so fixture success proves forwarding rather than response-only
+projection. Hearth alone turns the locator into today's configured upstream request.
 
 ## 4. Metadata projection
 
 Catalog rows and metadata preserve original ordering and expose `identity`, `name`, `external`, `minimumAge`, and
-optional `artwork`, `facts`, `links`, `trailers`, `videos`, and `behavior`. `artwork` covers poster, background,
-logo, banner and shape. `facts` covers description, release information/time, runtime, genres, language, country,
-rating, directors, cast, writers and awards. Links become neutral `action` objects; website and arbitrary web
-links use `{"kind":"external","url":...}`. Internal addon links are resolved to a Den catalog/content action or
-remain unsupported, never executed as an arbitrary URL.
+optional `artwork`, `facts`, `links`, `trailers`, `videos`, and `behavior`. Standard `website` is retained as an
+external link action. Standard trailers retain their opaque `source` and display `type`; clients pass the source
+back to Hearth and do not infer a provider from it. `artwork` covers poster, background, logo, banner and shape.
+`facts` covers description, release information/time, runtime, genres, language, country, rating, directors, cast,
+writers and awards. Links become neutral `action` objects; website and HTTPS web links use
+`{"kind":"external","url":...}`. Internal Meta Links are distinct: `stremio:///discover/...` becomes a
+namespaced catalog action, `stremio:///detail/...` becomes a namespaced content action, and an unrecognized
+internal link is unsupported. No internal link is executed as an arbitrary external URL.
 
 Videos preserve original id, title, release time, season/episode coordinates, artwork, overview, availability,
-schedule bounds, runtime, genres, people, ratings and links. `behavior` preserves default-video, live and
-scheduled-video hints without deriving identity from them. Inline video streams are projected by §5 exactly like
-a stream-resource answer. Unknown upstream fields may be retained server-side but are not assigned client meaning.
+schedule bounds, runtime, genres, people, ratings and links. `behavior` preserves `defaultVideoId`, `isLive`, and
+`hasScheduledVideos` at the level where the addon reports them, without deriving identity from them. These hints
+are routing facts: a live channel is not rewritten into its current scheduled programme. Inline video streams are
+projected by §5 exactly like a stream-resource answer, including assigned source ids, so inline-only videos remain
+playable without a separate stream-resource round trip. Unknown upstream fields may be retained server-side but
+are not assigned client meaning.
 
 ## 5. Sources, external actions, and subtitles
 
@@ -91,8 +115,11 @@ A stream answer becomes ordered `sources` plus ordered `externalActions`. A sour
 opaque `sourceOptionId`, independent display `name`/`description`, readiness, allowed actions, structured media,
 subtitles, country restrictions and opaque binge continuity. Upstream URL, YouTube, torrent, archive, proxy and
 header details stay behind Hearth and are consumed through playback-sessions-v1. They are not client identities.
-For an ordinary stock stream without `denSource`, Hearth assigns the opaque option id; an invocable media locator
-projects as ready/play, while supported size, country, subtitle and binge hints keep their neutral structured form.
+When `denSource` is present, its `sourceOptionId`, readiness, actions and media are preserved exactly; preparing,
+unavailable, or unknown never silently becomes ready/play. When both `name` and `description` are absent, legacy
+`title` is retained verbatim as `legacyTitle`, as required by source-presentation-v1. For an ordinary stock stream
+without `denSource`, Hearth assigns the opaque option id; an invocable media locator projects as ready/play, while
+supported size, country, subtitle and binge hints keep their neutral structured form.
 
 An upstream external URL is never a source or playable media. It becomes
 `{"kind":"external","label":<display text>,"url":<https URL>}` in `externalActions`, requiring an explicit open.
@@ -107,5 +134,7 @@ content or video identity.
 The v1 adapter covers stock Stremio manifest resources, per-resource type/id-prefix filters, configuration,
 catalog extras, generic metadata/videos, ordinary streams, stream subtitles and subtitle resources. It is a
 practical superset: addon-owned types and ids and declared extras are preserved rather than restricted to Stremio
-UI conventions. Activity resources, addon catalogs, player/library callbacks and an unknown custom resource stay
-visible at their stated support level until their own contract and end-to-end evidence exist.
+UI conventions. Standard website, trailers, Meta Links, live/scheduled hints, and inline streams remain usable;
+none is collapsed into provider-specific client policy. Activity resources, addon catalogs, player/library
+callbacks and an unknown custom resource stay visible at their stated support level until their own contract and
+end-to-end evidence exist.
