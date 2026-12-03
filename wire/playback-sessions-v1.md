@@ -48,7 +48,7 @@ Clients compare an id only with another id from the same field.
 
 | Value | Lifetime and meaning |
 |---|---|
-| `sourceId` | One source option in the source-list snapshot that issued it. It is not media identity or a URL. This contract does not define its presentation or readiness. |
+| `sourceOptionId` | The exact opaque source-option identity defined by source presentation v1 (#116). It is scoped to the source authority, remains stable across list refreshes while the same option exists, and expires when that option does. It is not media identity or a URL. |
 | `preparationHandle` | The caller's handle for one durable preparation. It remains usable across retries and a session which adopts it. Possession does not bypass authorization. |
 | `jobId` | The durable worker job behind that preparation. It is status identity, not a handle or credential. |
 | `sessionId` | One controllable playback session. It is stable through renewals, retries, replacement and track changes. |
@@ -90,23 +90,26 @@ A selection is exactly one of:
 
 ```json
 {"mode":"automatic"}
-{"mode":"explicit","sourceId":"source-a"}
+{"mode":"explicit","sourceOptionId":"src_H7sm9wQ2"}
 ```
 
-Automatic selection delegates choice to the service. Explicit selection uses only the opaque `sourceId`; clients
-do not rank or decode it. A stale/unknown id fails neutrally (§6).
+Automatic selection delegates choice to the service. Explicit selection carries the exact `sourceOptionId` from
+the selected stream's `denSource` object in source presentation v1 (#116); there is no playback-local alias or
+derived id. Clients do not rank or decode it. A stale/unknown id fails neutrally (§6).
 
 `POST /playback/preparations` requires `prepare` and accepts:
 
 ```json
-{"contentRef":"video-opaque","requestId":"request-prepare-a","selection":{"mode":"explicit","sourceId":"source-a"},"v":1}
+{"contentRef":"video-opaque","requestId":"request-prepare-a","selection":{"mode":"explicit","sourceOptionId":"src_H7sm9wQ2"},"v":1}
 ```
 
 It creates one durable preparation and returns its `preparationHandle`, `jobId` and §5 representation. `POST
 /playback/preparations/{preparationHandle}/retry` requires `retry` and a new `requestId`. A retry advances the
 existing job's attempt; it does not create a preparation or job. Replaying that retry does not advance it again.
 `POST /playback/preparations/{preparationHandle}/close` requires `close` and `requestId`, releases the durable
-preparation owner and is idempotent like session close.
+preparation owner and returns `{"closed":true,"preparationHandle":"prep-a","v":1}`. Exact replay has the same
+answer. If a session also owns the job, that session and its delivery remain usable; later preparation controls
+return `410 {"error":"preparation_closed","v":1}`.
 
 `POST /playback/sessions` requires `start`, a delivery grant, and accepts:
 
@@ -162,6 +165,15 @@ It may create a new preparation handle/job for the new source, but keeps `sessio
 and requested track intent. The prior preparation owner is released only after the replacement is committed. A
 failed replacement leaves the old session representation intact.
 
+`POST /playback/sessions/{sessionId}/retry` requires `retry` and accepts
+`{"requestId":"request-session-retry-a","v":1}`. It is valid only for an active failed session whose
+representation currently includes `retry` in `allowedActions`. It advances the attempt of that session's current
+preparation/job and returns the current session representation; it creates no session, preparation, job or
+receipt. The `sessionId`, `preparationHandle`, `jobId`, `continuityId`, `receiptId` and requested track intent are
+preserved. Exact replay returns the same current representation without advancing another attempt. This operation
+is distinct from preparation retry: the preparation endpoint controls a standalone durable preparation, while the
+session endpoint controls the failed session that owns the same kind of preparation/job record.
+
 `POST /playback/sessions/{sessionId}/close` requires `close` and `requestId`. It revokes delivery URLs, releases
 session ownership and returns `{"closed":true,"sessionId":"session-a","v":1}`. Exact replay has the same answer;
 later control requests return `410 {"error":"session_closed","v":1}`. Closing never writes a playback receipt or
@@ -177,13 +189,18 @@ A non-ready representation may contain:
 
 `code` is one of `not_found`, `not_allowed`, `temporarily_unavailable`, `expired`, `service_unavailable` or
 `failed`. `scope` is `source` (another source may work), `session` (act on this session) or `service` (source changes
-cannot help). `retryAt` is present only when retry is allowed and is the earliest server time at which the client
-may offer/send retry. `allowedActions` still decides whether the caller may retry or replace.
+cannot help). `retryAt` is present only when retrying the represented preparation or session can help and is the
+earliest server time at which the client may offer/send that representation's retry operation. Before that time
+`retry` is absent from `allowedActions`; a retry request returns `409
+{"error":"retry_too_early","retryAt":1796200015000,"v":1}` without advancing the attempt. `allowedActions`
+still decides whether the caller may retry or replace. A source-scoped failure may offer retry and replacement; a
+session-scoped failure may offer session retry but not replacement; a service-scoped failure may offer retry but
+never replacement. Preparation representations never offer session-only replacement.
 
 Clients branch only on `code`, `scope`, `retryAt`, `availability` and `allowedActions`. `displayText` is localized
 plain text, may include upstream descriptions such as provider names or seeder counts, and is never parsed,
 matched, ranked or sent back as control data. An unknown code is treated as `failed`; an unknown scope disables
-automatic retry/replacement. A source-scoped failure can offer `replace`; a service-scoped failure cannot.
+automatic retry/replacement.
 
 ## 7. Tracks
 
