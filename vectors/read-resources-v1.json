@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "minimumLibraryWire": 6,
+  "minimumClientVersion": 1534,
+  "projectionContext": {"interfaceLocale":"en-US","profileId":"owner","contentPolicy":{"maximumAge":null,"unknownRatings":"allow","revision":"policy-7"}},
+  "support": {"catalog":"tested","meta":"tested","stream":"tested","subtitles":"tested","calendar-sync":"declared"},
+  "manifestCase": {
+    "authority": "addon:11111111111111111111111111111111",
+    "configured": true,
+    "input": {
+      "id":"org.example.stock","version":"2.4.0","name":"Stock Addon","description":"Original addon copy",
+      "types":["series"],"idPrefixes":["stock:"],
+      "resources":["catalog",{"name":"meta","types":["series"],"idPrefixes":["stock:"]},{"name":"stream","types":["series"]},"subtitles",{"name":"calendar-sync","types":["series"]}],
+      "catalogs":[{"type":"series","id":"originals","name":"Original series","extra":[{"name":"search"},{"name":"genre","options":["Drama","Comedy"],"optionsLimit":2},{"name":"skip"},{"name":"country","isRequired":true}]}],
+      "behaviorHints":{"configurable":true,"configurationRequired":true},
+      "config":[{"key":"region","type":"select","title":"Region","required":true,"options":["UY","SE"]},{"key":"token","type":"password","title":"Token","required":true}]
+    },
+    "expected": {
+      "authority":"addon:11111111111111111111111111111111","manifestId":"org.example.stock","manifestVersion":"2.4.0","name":"Stock Addon","description":"Original addon copy",
+      "configuration":{"configurable":true,"required":true,"configured":true,"fields":[{"key":"region","kind":"select","label":"Region","required":true,"choices":["UY","SE"]},{"key":"token","kind":"password","label":"Token","required":true}]},
+      "resources":[
+        {"name":"catalog","types":["series"],"idPrefixes":["stock:"],"support":"tested"},
+        {"name":"meta","types":["series"],"idPrefixes":["stock:"],"support":"tested"},
+        {"name":"stream","types":["series"],"idPrefixes":[],"support":"tested"},
+        {"name":"subtitles","types":["series"],"idPrefixes":["stock:"],"support":"tested"},
+        {"name":"calendar-sync","types":["series"],"idPrefixes":[],"support":"declared"}
+      ],
+      "catalogs":[{"type":"series","id":"originals","name":"Original series","extras":[{"name":"search","required":false},{"name":"genre","required":false,"choices":["Drama","Comedy"],"maximumSelections":2},{"name":"skip","required":false},{"name":"country","required":true}]}]
+    }
+  },
+  "exchanges": [
+    {
+      "name":"catalog first page keeps addon-owned item without mapping","kind":"catalog","request":{"catalogId":"originals","type":"series","arguments":{"country":"UY"}},
+      "input":{"metas":[{"id":"stock:shared","type":"series","name":"Harbor Lights","poster":"https://images.invalid/harbor.jpg","genres":["Drama"],"description":"A coast-town story"}]},
+      "expected":{"items":[{"identity":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"stock:shared"},"name":"Harbor Lights","external":[],"minimumAge":null,"artwork":{"poster":"https://images.invalid/harbor.jpg"},"facts":{"genres":["Drama"],"description":"A coast-town story"}}]}
+    },
+    {
+      "name":"catalog pagination preserves skip","kind":"catalog","request":{"catalogId":"originals","type":"series","arguments":{"country":"UY","skip":"100"}},
+      "input":{"metas":[{"id":"stock:page-2","type":"series","name":"Second Page"}]},
+      "expected":{"items":[{"identity":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"stock:page-2"},"name":"Second Page","external":[],"minimumAge":null}]}
+    },
+    {
+      "name":"catalog search preserves query and country","kind":"catalog","request":{"catalogId":"originals","type":"series","arguments":{"country":"SE","search":"harbor lights"}},
+      "input":{"metas":[{"id":"stock:shared","type":"series","name":"Harbor Lights"}]},
+      "expected":{"items":[{"identity":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"stock:shared"},"name":"Harbor Lights","external":[],"minimumAge":null}]}
+    },
+    {
+      "name":"metadata preserves episode video ids and external link action","kind":"metadata",
+      "input":{"meta":{"id":"stock:shared","type":"series","name":"Harbor Lights","background":"https://images.invalid/bg.jpg","releaseInfo":"2026-","runtime":"48m","country":"UY","language":"es","links":[{"name":"Official site","category":"website","url":"https://example.invalid/harbor"}],"behaviorHints":{"defaultVideoId":"stock:shared:s1e1"},"videos":[{"id":"stock:shared:s1e1","title":"Arrival","released":"2026-10-01T00:00:00.000Z","season":1,"episode":1,"overview":"The ferry arrives."},{"id":"stock:shared:s1e2","title":"Storm","season":1,"episode":2}]}},
+      "expected":{"identity":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"stock:shared"},"name":"Harbor Lights","external":[],"minimumAge":null,"artwork":{"background":"https://images.invalid/bg.jpg"},"facts":{"releaseInfo":"2026-","runtime":"48m","country":"UY","language":"es"},"links":[{"label":"Official site","category":"website","action":{"kind":"external","url":"https://example.invalid/harbor"}}],"behavior":{"defaultVideo":{"content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"stock:shared"},"id":"stock:shared:s1e1"}},"videos":[{"identity":{"content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"stock:shared"},"id":"stock:shared:s1e1"},"title":"Arrival","released":"2026-10-01T00:00:00.000Z","season":1,"episode":1,"overview":"The ferry arrives."},{"identity":{"content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"stock:shared"},"id":"stock:shared:s1e2"},"title":"Storm","season":1,"episode":2}]}
+    },
+    {
+      "name":"streams separate playable source from external action","kind":"sources",
+      "assignedSourceOptionIds":["src_stock_1080",null],
+      "input":{"streams":[{"name":"1080p","description":"Ready","url":"https://media.invalid/episode.m3u8","subtitles":[{"id":"embedded-es","lang":"spa","url":"https://media.invalid/es.vtt"}],"behaviorHints":{"bingeGroup":"stock-1080p","videoSize":734003200,"countryWhitelist":["ury"]}},{"name":"Watch on Example","externalUrl":"https://watch.invalid/title/7"}]},
+      "expected":{"sources":[{"sourceOptionId":"src_stock_1080","name":"1080p","description":"Ready","readiness":"ready","actions":["play"],"media":{"sizeBytes":734003200},"countryRestrictions":{"allow":["ury"]},"subtitles":[{"id":"embedded-es","language":"spa","delivery":{"url":"https://media.invalid/es.vtt"}}],"behavior":{"bingeGroup":"stock-1080p"}}],"externalActions":[{"kind":"external","label":"Watch on Example","url":"https://watch.invalid/title/7"}]}
+    },
+    {
+      "name":"subtitle resource preserves addon ids labels and delivery","kind":"subtitles",
+      "input":{"subtitles":[{"id":"sub-es-cc","lang":"spa","label":"Español [CC]","url":"https://subs.invalid/es-cc.vtt"},{"id":"sub-en","lang":"eng","url":"https://subs.invalid/en.srt"}]},
+      "expected":{"tracks":[{"id":"sub-es-cc","language":"spa","label":"Español [CC]","delivery":{"url":"https://subs.invalid/es-cc.vtt"}},{"id":"sub-en","language":"eng","delivery":{"url":"https://subs.invalid/en.srt"}}]}
+    }
+  ],
+  "collisionCase": {
+    "local":{"type":"series","id":"stock:shared"},
+    "authorities":["addon:11111111111111111111111111111111","addon:22222222222222222222222222222222"],
+    "expected":[{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"stock:shared"},{"namespace":"addon:22222222222222222222222222222222","type":"series","id":"stock:shared"}]
+  },
+  "compatibilityMatrix": [
+    {"feature":"manifest identities, configuration and capabilities","status":"tested","evidence":["manifestCase"]},
+    {"feature":"catalog feed, pagination, search and required country","status":"tested","evidence":["catalog first page keeps addon-owned item without mapping","catalog pagination preserves skip","catalog search preserves query and country"]},
+    {"feature":"generic metadata and episode videos","status":"tested","evidence":["metadata preserves episode video ids and external link action"]},
+    {"feature":"streams and external actions","status":"tested","evidence":["streams separate playable source from external action"]},
+    {"feature":"subtitles","status":"tested","evidence":["subtitle resource preserves addon ids labels and delivery"]},
+    {"feature":"custom calendar-sync resource","status":"declared","evidence":["manifestCase"]}
+  ],
+  "upgradeRequired":{"clientVersion":1533,"error":{"error":"update_required","v":1,"readResources":1,"minimumClientVersion":1534,"minimumLibraryWire":6}}
+}

@@ -72,6 +72,10 @@ tests, so a client that drifts from the spec fails its build rather than corrupt
   [`vectors/source-presentation-v1.json`](vectors/source-presentation-v1.json): provider-neutral source-list copy,
   readiness, actions and structured media facts carried as additive Stremio output. Validate them with
   `python3 tools/validate_source_presentation.py`.
+- [`wire/read-resources-v1.md`](wire/read-resources-v1.md) and
+  [`vectors/read-resources-v1.json`](vectors/read-resources-v1.json): configured addon capabilities, catalogs,
+  generic metadata/videos, sources, external actions and subtitles projected through stable namespaced identities
+  into a provider-neutral client contract. Validate with `python3 tools/validate_read_resources.py`.
 - [`wire/follows-v1.md`](wire/follows-v1.md) and [`vectors/follows-v1.json`](vectors/follows-v1.json): a profile's
   follows (series, films, people) and its updates list: the two settings rows, the date-free event ids every device
   derives alike, the baseline set by a follow, and the episode/return/release windows. Validate with
