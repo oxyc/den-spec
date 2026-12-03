@@ -22,14 +22,14 @@
   "sourceForms": [
     {"feature":"source.futureLocator","stream":{"futureLocator":"opaque"},"expectedStatus":"declared"},
     {"feature":"source.externalUrl","stream":{"externalUrl":"https://watch.invalid/title"},"expectedStatus":"recognized"},
-    {"feature":"source.ytId","stream":{"ytId":"video-id"},"expectedStatus":"executable"},
-    {"feature":"source.infoHash","stream":{"infoHash":"0123456789abcdef0123456789abcdef01234567","fileIdx":0},"expectedStatus":"executable"},
-    {"feature":"source.nzbUrl","stream":{"nzbUrl":"https://media.invalid/title.nzb"},"expectedStatus":"executable"},
-    {"feature":"source.rarUrls","stream":{"rarUrls":[{"url":"https://media.invalid/title.rar"}]},"expectedStatus":"executable"},
-    {"feature":"source.zipUrls","stream":{"zipUrls":[{"url":"https://media.invalid/title.zip"}]},"expectedStatus":"executable"},
-    {"feature":"source.7zipUrls","stream":{"7zipUrls":[{"url":"https://media.invalid/title.7z"}]},"expectedStatus":"executable"},
-    {"feature":"source.tgzUrls","stream":{"tgzUrls":[{"url":"https://media.invalid/title.tgz"}]},"expectedStatus":"executable"},
-    {"feature":"source.tarUrls","stream":{"tarUrls":[{"url":"https://media.invalid/title.tar"}]},"expectedStatus":"executable"},
+    {"feature":"source.ytId","stream":{"ytId":"video-id"},"expectedStatus":"recognized"},
+    {"feature":"source.infoHash","stream":{"infoHash":"0123456789abcdef0123456789abcdef01234567","fileIdx":0},"expectedStatus":"recognized"},
+    {"feature":"source.nzbUrl","stream":{"nzbUrl":"https://media.invalid/title.nzb"},"expectedStatus":"recognized"},
+    {"feature":"source.rarUrls","stream":{"rarUrls":[{"url":"https://media.invalid/title.rar"}]},"expectedStatus":"recognized"},
+    {"feature":"source.zipUrls","stream":{"zipUrls":[{"url":"https://media.invalid/title.zip"}]},"expectedStatus":"recognized"},
+    {"feature":"source.7zipUrls","stream":{"7zipUrls":[{"url":"https://media.invalid/title.7z"}]},"expectedStatus":"recognized"},
+    {"feature":"source.tgzUrls","stream":{"tgzUrls":[{"url":"https://media.invalid/title.tgz"}]},"expectedStatus":"recognized"},
+    {"feature":"source.tarUrls","stream":{"tarUrls":[{"url":"https://media.invalid/title.tar"}]},"expectedStatus":"recognized"},
     {"feature":"source.url-with-den-extension","stream":{"url":"https://media.invalid/pilot.mp4","denSource":{"sourceOptionId":"src_fixture","readiness":"ready","actions":["play"]}},"endToEndRoute":"stream-url-den-extension","expectedStatus":"tested"}
   ],
   "expected": {"addons":2,"routes":4,"events":2,"sourceForms":11}

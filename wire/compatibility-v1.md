@@ -29,7 +29,8 @@ feature repository has shipped an adapter or playback path.
 
 The source-form rows keep declaration, recognition, invocation and the standard-consumer end-to-end check
 separate. In particular, an unknown future locator is only declared, `externalUrl` is recognized as an action but
-not opened by this harness, invocable media locators have executable projection fixtures, and the URL carrying a
+not opened by this harness, `ytId` and `infoHash` are recognized without an execution claim, and the NZB and
+archive locators cite the Den read-resource mapping that projects them as ready/play. The URL carrying a
 `denSource` extension is tested only for standard-consumer compatibility.
 
 ## Fixture coverage

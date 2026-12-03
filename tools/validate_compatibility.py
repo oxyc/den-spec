@@ -13,8 +13,12 @@ ROOT = Path(__file__).resolve().parents[1]
 CORPUS = ROOT / "vectors/compatibility-v1.json"
 SCHEMA = ROOT / "schemas/compatibility-v1.schema.json"
 STATES = {"declared", "recognized", "executable", "tested"}
-MEDIA_FORMS = {"url", "ytId", "infoHash", "nzbUrl", "rarUrls", "zipUrls", "7zipUrls", "tgzUrls", "tarUrls"}
+STATE_LEVEL = {state: index for index, state in enumerate(("declared", "recognized", "executable", "tested"))}
+SCALAR_SOURCE_FORMS = {"url", "ytId", "infoHash", "nzbUrl", "externalUrl"}
+ARCHIVE_SOURCE_FORMS = {"rarUrls", "zipUrls", "7zipUrls", "tgzUrls", "tarUrls"}
+MEDIA_FORMS = (SCALAR_SOURCE_FORMS - {"externalUrl"}) | ARCHIVE_SOURCE_FORMS
 SOURCE_FORMS = MEDIA_FORMS | {"externalUrl"}
+READ_RESOURCE_EXECUTABLE_FORMS = {"nzbUrl"} | ARCHIVE_SOURCE_FORMS
 MANIFEST_FIELDS = {"id", "version", "name", "description", "types", "idPrefixes", "resources", "catalogs", "addonCatalogs", "config", "background", "logo", "contactEmail", "behaviorHints"}
 META_FIELDS = {"id", "type", "name", "genres", "poster", "posterShape", "background", "logo", "description", "releaseInfo", "director", "cast", "imdbRating", "released", "trailers", "links", "videos", "runtime", "language", "country", "awards", "website", "behaviorHints"}
 VIDEO_FIELDS = {"id", "title", "released", "thumbnail", "streams", "available", "episode", "season", "trailers", "overview", "startTime", "endTime", "runtime", "releaseInfo", "genres", "cast", "directors", "links", "ratings", "behaviorHints"}
@@ -57,16 +61,40 @@ def standard_response(resource, value):
     raise AssertionError(f"unknown standard resource: {resource}")
 
 
+def valid_source_forms(stream):
+    forms = {key for key in SCALAR_SOURCE_FORMS
+             if isinstance(stream.get(key), str) and stream[key].strip()}
+    forms.update(key for key in ARCHIVE_SOURCE_FORMS
+                 if isinstance(stream.get(key), list) and stream[key]
+                 and all(isinstance(item, dict)
+                         and isinstance(item.get("url"), str)
+                         and item["url"].strip()
+                         for item in stream[key]))
+    return forms
+
+
 def source_status(case, routes):
-    forms = set(case["stream"]) & SOURCE_FORMS
-    status = "declared"
-    if forms:
-        status = "executable" if forms & MEDIA_FORMS else "recognized"
+    forms = valid_source_forms(case["stream"])
+    status = "recognized" if forms else "declared"
     if "endToEndRoute" in case:
         projected = routes[case["endToEndRoute"]]
-        assert status == "executable" and any(forms <= set(stream) for stream in projected["streams"])
+        assert status == "recognized" and any(
+            all(stream.get(form) == case["stream"][form] for form in forms)
+            for stream in projected["streams"])
         status = "tested"
     return status
+
+
+def read_resource_source_states(module):
+    vectors = json.loads(module.VECTORS.read_text())
+    case = next(case for case in vectors["exchanges"] if case["kind"] == "sources")
+    actual = module.project_sources(case["request"]["authority"], case["input"]["streams"],
+                                    case["assignedSourceOptionIds"])
+    assert actual == case["expected"]
+    forms = set().union(*(valid_source_forms(stream) for stream in case["input"]["streams"]))
+    promoted = forms & READ_RESOURCE_EXECUTABLE_FORMS
+    assert promoted == READ_RESOURCE_EXECUTABLE_FORMS
+    return {f"source.{form}": "executable" for form in promoted}
 
 
 def run_stremio(path):
@@ -131,6 +159,11 @@ def validate_corpus(corpus):
     for row in corpus["matrix"]:
         assert set(row) == {"feature", "status", "evidence"} and row["feature"] not in features
         assert row["status"] in STATES and set(row["evidence"]) <= fixture_ids
+        if row["status"] == "executable":
+            assert row["evidence"] and any(by_id[item]["evidence"] == "executable"
+                                           for item in row["evidence"])
+            if row["feature"].startswith("source."):
+                assert "read-resources-v1" in row["evidence"]
         if row["status"] == "tested":
             assert row["evidence"] and any(by_id[item]["evidence"] == "end-to-end" for item in row["evidence"])
         features.add(row["feature"])
@@ -148,7 +181,8 @@ def run_fixture(fixture):
         code = module.main()
     actual = {"exitCode": code}
     assert actual == fixture["expected"]
-    return actual, {}
+    source_states = read_resource_source_states(module) if fixture["id"] == "read-resources-v1" else {}
+    return actual, source_states
 
 
 def main(argv=None):
@@ -173,7 +207,13 @@ def main(argv=None):
         results.append({"id": fixture["id"], "version": fixture["version"], "output": actual})
         source_states.update(states)
     matrix = {row["feature"]: row["status"] for row in corpus["matrix"]}
-    assert all(matrix[feature] == status for feature, status in source_states.items())
+    assert all(STATE_LEVEL[matrix[feature]] >= STATE_LEVEL[status]
+               for feature, status in source_states.items())
+    selected_ids = {fixture["id"] for fixture in selected}
+    for row in corpus["matrix"]:
+        if (row["feature"].startswith("source.") and row["status"] == "executable"
+                and "read-resources-v1" in selected_ids):
+            assert source_states.get(row["feature"]) == "executable"
     output = {"corpusVersion": 1, "subsets": sorted(requested), "fixtures": results}
     print(json.dumps(output, sort_keys=True, separators=(",", ":")) if args.json
           else f"compatibility-v1: {len(results)} fixtures passed ({', '.join(sorted(requested))})")

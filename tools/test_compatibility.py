@@ -30,8 +30,36 @@ class CompatibilityVectorsTests(unittest.TestCase):
         self.assertEqual(actual["events"], 2)
         self.assertEqual(states["source.futureLocator"], "declared")
         self.assertEqual(states["source.externalUrl"], "recognized")
-        self.assertEqual(states["source.infoHash"], "executable")
+        self.assertEqual(states["source.infoHash"], "recognized")
+        self.assertEqual(states["source.nzbUrl"], "recognized")
         self.assertEqual(states["source.url-with-den-extension"], "tested")
+
+    def test_source_forms_reject_empty_or_wrong_typed_locators(self):
+        scalar_forms = ("ytId", "infoHash", "nzbUrl")
+        archive_forms = ("rarUrls", "zipUrls", "7zipUrls", "tgzUrls", "tarUrls")
+        for form in scalar_forms:
+            for value in (None, "", "   ", 7, [], {}):
+                with self.subTest(form=form, value=value):
+                    self.assertEqual(compat.source_status({"stream": {form: value}}, {}), "declared")
+        for form in archive_forms:
+            for value in (None, [], "https://media.invalid/archive", {}, ["archive"],
+                          [{"url": None}], [{"url": ""}], [{"url": "   "}]):
+                with self.subTest(form=form, value=value):
+                    self.assertEqual(compat.source_status({"stream": {form: value}}, {}), "declared")
+
+    def test_executable_source_rows_require_den_mapping_evidence(self):
+        broken = json.loads(json.dumps(self.corpus))
+        row = next(item for item in broken["matrix"] if item["feature"] == "source.nzbUrl")
+        row["evidence"] = ["stremio-standard-v1"]
+        with self.assertRaises(AssertionError):
+            compat.validate_corpus(broken)
+
+        fixture = next(item for item in self.corpus["fixtures"]
+                       if item["id"] == "read-resources-v1")
+        _, states = compat.run_fixture(fixture)
+        self.assertEqual(set(states), {f"source.{form}"
+                                      for form in compat.READ_RESOURCE_EXECUTABLE_FORMS})
+        self.assertEqual(set(states.values()), {"executable"})
 
     def test_tested_matrix_rows_require_end_to_end_evidence(self):
         broken = json.loads(json.dumps(self.corpus))
