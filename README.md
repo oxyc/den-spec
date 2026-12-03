@@ -80,6 +80,11 @@ tests, so a client that drifts from the spec fails its build rather than corrupt
   [`vectors/activity-events-v1.json`](vectors/activity-events-v1.json): opt-in, profile-scoped play, progress and
   library activity delivery to addon event resources, including origin-only capture, bounded offline retry,
   possible duplicates and the forced-update boundary. Validate with `python3 tools/validate_activity_events.py`.
+- [`wire/compatibility-v1.md`](wire/compatibility-v1.md),
+  [`vectors/compatibility-v1.json`](vectors/compatibility-v1.json), and
+  [`vectors/stremio-compat-v1.json`](vectors/stremio-compat-v1.json): the pinned Stremio fixture registry, standard
+  consumer extension checks, source-form support matrix, and selectable neutral-contract subsets. Validate all or
+  selected subsets with `python3 -B tools/validate_compatibility.py`.
 - [`wire/hearth-jobs-v1.md`](wire/hearth-jobs-v1.md) and
   [`vectors/hearth-jobs-v1.json`](vectors/hearth-jobs-v1.json): durable provider-neutral preparation jobs owned by
   Hearth, including idempotent commands, one-time legacy queue conversion, the coordinated no-dual-scheduler
