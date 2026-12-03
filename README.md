@@ -72,6 +72,11 @@ tests, so a client that drifts from the spec fails its build rather than corrupt
   [`vectors/source-presentation-v1.json`](vectors/source-presentation-v1.json): provider-neutral source-list copy,
   readiness, actions and structured media facts carried as additive Stremio output. Validate them with
   `python3 tools/validate_source_presentation.py`.
+- [`wire/hearth-jobs-v1.md`](wire/hearth-jobs-v1.md) and
+  [`vectors/hearth-jobs-v1.json`](vectors/hearth-jobs-v1.json): durable provider-neutral preparation jobs owned by
+  Hearth, including idempotent commands, one-time legacy queue conversion, the coordinated no-dual-scheduler
+  cutover, client gates, restart recovery and shared-work cancellation. Validate them with
+  `python3 tools/validate_hearth_jobs.py`.
 - [`wire/follows-v1.md`](wire/follows-v1.md) and [`vectors/follows-v1.json`](vectors/follows-v1.json): a profile's
   follows (series, films, people) and its updates list: the two settings rows, the date-free event ids every device
   derives alike, the baseline set by a follow, and the episode/return/release windows. Validate with
