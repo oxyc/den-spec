@@ -10,15 +10,19 @@ deduplication, retry and cutover.
 ## 1. Consent and capability
 
 Activity sharing is off by default. A setting is keyed by the exact persistent `profileId` and
-`addon:<authority>` and contains independent `player` and `library` booleans plus a monotone `generation`.
-`player` covers play/progress; `library` covers watched, unwatched, save and remove. The setting may be offered only
-when the current manifest declares the matching `player` or `library` resource. Owner enables their own setting;
-Owner also manages a Kid's setting. Visitor/guest has no setting and never produces activity.
+`addon:<authority>` and contains independent `player` and `library` scopes. Each scope has an `enabled` boolean,
+its own monotone `generation`, and its own `enabledAt` fence. `player` covers play/progress; `library` covers
+watched, unwatched, save and remove. The setting may be offered only when the current manifest declares the
+matching `player` or `library` resource. Owner enables their own setting; Owner also manages a Kid's setting.
+Visitor/guest has no setting and never produces activity.
 
-Enabling starts a new generation and an `enabledAt` fence. Nothing before that fence is backfilled. Capture makes
-one target record per currently enabled addon, stamped with that generation. Delivery rechecks the same profile,
-addon, scope and generation; disabling immediately makes pending records ineligible, and re-enabling cannot revive
-them. Installing, declaring or configuring an addon is not consent.
+Changing a scope advances only that scope's generation; enabling it also starts its new `enabledAt` fence. It does
+not change the other scope's generation or fence, so toggling player consent cannot invalidate queued library
+activity and vice versa. Nothing before a scope's fence is backfilled. Capture makes one target record per addon
+whose matching scope is currently enabled, stamped with that scope's generation. Delivery derives the scope from
+`kind` and rechecks the same profile, addon, scope boolean and scope generation; disabling immediately makes that
+scope's pending records ineligible, and re-enabling cannot revive them. Installing, declaring or configuring an
+addon is not consent.
 
 ## 2. Neutral event
 
@@ -34,6 +38,8 @@ content-identity-v1 identities, and `video.content` MUST equal `content`. `locat
 original type, Meta ID and Video ID; values are opaque and are URL-encoded, never parsed, normalized, remapped or
 replaced with a guessed TMDB/IMDb id. A locator may come from the exact addon projection used for the action or an
 unambiguous supported external identity. Without one, capture settles `skipped:unsupported_identity`.
+`consentGeneration` is the generation of the event kind's player or library scope, never a generation shared by
+both scopes.
 
 Kinds are:
 
@@ -44,9 +50,11 @@ Kinds are:
 | `watched`, `unwatched` | optional `video`; locator Video ID is present iff video is | library |
 | `save`, `remove` | no video | library |
 
-Explicit Den completion creates a stopped progress event and a watched event. Neither Hearth nor the adapter
-infers watched state from a percentage. Content-wide watched/unwatched omits video; a multi-video user action is
-split into one stable ordered event per video, so every upstream request remains below the 100-video bound.
+Explicit Den completion creates a stopped progress event and a watched event carrying the completed `video`.
+Neither Hearth nor the adapter infers watched state from a percentage. Presence of the event's complete `video`
+identity is the only granularity switch for watched/unwatched: a video-specific action includes it and the locator
+Video ID, while a content-wide action omits both. A multi-video user action is split into one stable ordered event
+per video, so every upstream request remains below the 100-video bound.
 
 ## 3. Single producer and deduplication
 

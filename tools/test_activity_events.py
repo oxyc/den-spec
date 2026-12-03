@@ -22,7 +22,7 @@ class ActivityEventsVectorsTests(unittest.TestCase):
     def test_no_delivery_before_enablement(self):
         case = next(row for row in self.vectors["queueCases"] if row["name"].startswith("disabled"))
         calls, _ = activity.replay(case)
-        self.assertEqual(calls, ["after-enable"])
+        self.assertEqual(calls, ["library-after-enable"])
 
     def test_ambiguous_failure_can_duplicate_delivery(self):
         case = next(row for row in self.vectors["queueCases"] if row.get("duplicatePossible"))
@@ -33,6 +33,23 @@ class ActivityEventsVectorsTests(unittest.TestCase):
         case = next(row for row in self.vectors["queueCases"] if row["name"].startswith("synced"))
         calls, _ = activity.replay(case)
         self.assertEqual(calls, ["watch-mutation-7"])
+
+    def test_content_wide_watched_does_not_target_one_video(self):
+        case = next(row for row in self.vectors["mappingCases"] if row["name"].startswith("content-wide"))
+        result = activity.project(case["event"], self.vectors["identity"], self.vectors["video"],
+                                  self.vectors["contentLocator"])
+        self.assertNotIn("videoId", result["extra"])
+
+    def test_library_only_consent_blocks_player_events(self):
+        case = next(row for row in self.vectors["queueCases"] if row["name"].startswith("disabled player"))
+        calls, _ = activity.replay(case)
+        self.assertEqual(calls, ["library-after-enable"])
+
+    def test_scope_generation_changes_do_not_cross_invalidate(self):
+        cases = [row for row in self.vectors["queueCases"] if "generation change" in row["name"]]
+        self.assertEqual([activity.replay(case)[0] for case in cases],
+                         [["player-pending", "library-current"],
+                          ["library-pending", "player-current"]])
 
 
 if __name__ == "__main__":
