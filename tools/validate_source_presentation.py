@@ -45,7 +45,12 @@ def validate_media(media):
 
 
 def normalize(stream):
-    extension = stream.get("denSource")
+    if not isinstance(stream, dict): fail()
+    standard_stream = {key: value for key, value in stream.items() if key != "denSource"}
+    result = {"readiness": "unknown", "actions": [], "display": presentation(stream), "stream": standard_stream}
+    if "denSource" not in stream:
+        return result
+    extension = stream["denSource"]
     if not isinstance(extension, dict) or not {"sourceOptionId", "actions"} <= set(extension) <= {"sourceOptionId", "readiness", "actions", "media"}: fail()
     if not text(extension["sourceOptionId"]): fail()
     readiness = extension.get("readiness", "unknown")
@@ -53,8 +58,11 @@ def normalize(stream):
     if readiness not in READINESS or not isinstance(actions, list) or not all(isinstance(action, str) for action in actions): fail()
     if len(actions) != len(set(actions)): fail()
     if not set(actions) <= ALLOWED[readiness]: fail()
-    if "media" in extension: validate_media(extension["media"])
-    return {"readiness": readiness, "actions": actions, "display": presentation(stream)}
+    if "media" in extension:
+        validate_media(extension["media"])
+        result["media"] = extension["media"]
+    result.update({"readiness": readiness, "actions": actions})
+    return result
 
 
 def behavior(stream):
@@ -72,14 +80,15 @@ def main():
         assert LOCALE.fullmatch(request["interfaceLocale"]), case["name"]
         assert advert == {"version": 1, "minimumClientVersion": minimum, "interfaceLocale": request["interfaceLocale"]}, case["name"]
         assert request["clientVersion"] >= minimum, case["name"]
-        assert normalize(response["streams"][0]) == case["expected"], case["name"]
-    assert normalize({"denSource": vectors["unreportedReadiness"]}) == {"readiness": "unknown", "actions": [], "display": {}}
+        assert [normalize(stream) for stream in response["streams"]] == case["expected"], case["name"]
+    assert normalize({"denSource": vectors["unreportedReadiness"]}) == {"readiness": "unknown", "actions": [], "display": {}, "stream": {}}
     legacy = vectors["legacyTitle"]
     assert presentation(legacy["stream"]) == legacy["display"]
     pair = vectors["presentationOnly"]
     assert behavior(pair["base"]) == behavior(pair["changed"])
     assert vectors["upgradeRequired"] == {"requestClientVersion": minimum - 1, "error": {"error": "client_update_required", "version": 1, "minimumClientVersion": minimum}}
-    print(f"source-presentation-v1: {len(vectors['cases'])} readiness cases, legacy and upgrade fallbacks")
+    stream_count = sum(len(case["response"]["streams"]) for case in vectors["cases"])
+    print(f"source-presentation-v1: {len(vectors['cases'])} response cases, {stream_count} streams, legacy and upgrade fallbacks")
     return 0
 
 
