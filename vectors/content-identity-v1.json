@@ -17,12 +17,16 @@
     {"name":"series episode progress identity is preserved","legacy":{"type":"tv","id":1399,"season":1,"episode":2},"content":{"namespace":"tmdb","type":"tv","id":"1399"},"video":{"content":{"namespace":"tmdb","type":"tv","id":"1399"},"id":"episode:1:2"},"beforeState":{"progress":{"value":0.5,"viewing":2,"seconds":1200}},"afterState":{"progress":{"value":0.5,"viewing":2,"seconds":1200}}}
   ],
   "operationCases": [
-    {"name":"addon item without mapping can be saved","operation":"save","external":[],"outcome":"stored"},
-    {"name":"addon video without mapping can resume","operation":"progress","external":[],"outcome":"stored"},
-    {"name":"addon video without mapping can be receipted","operation":"receipt","external":[],"outcome":"stored"}
+    {"name":"addon item without mapping can be saved","operation":"save","content":{"namespace":"addon:11111111111111111111111111111111","type":"movie","id":"local-7"},"at":[1000,0,"a1b2c3d4e5f60718"],"expected":{"format":6,"kind":"title","content":{"namespace":"addon:11111111111111111111111111111111","type":"movie","id":"local-7"},"status":{"value":"watchlist","at":[1000,0,"a1b2c3d4e5f60718"]}}},
+    {"name":"addon video without mapping can resume","operation":"progress","video":{"content":{"namespace":"addon:22222222222222222222222222222222","type":"series","id":"shared"},"id":"shared:1:2"},"progress":{"value":0.5,"at":[2000,0,"a1b2c3d4e5f60718"],"viewing":2,"seconds":1200},"expected":{"format":6,"kind":"video","video":{"content":{"namespace":"addon:22222222222222222222222222222222","type":"series","id":"shared"},"id":"shared:1:2"},"register":{"progress":{"value":0.5,"at":[2000,0,"a1b2c3d4e5f60718"],"viewing":2,"seconds":1200},"imported":false,"plays":{},"cleared":null}}},
+    {"name":"addon video without mapping can be receipted","operation":"receipt","receipt":{"v":2,"identityVersion":1,"household":"00000000000000000000000000000001","route":"dddddddddddddddddddddddddddddddd","binding":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","generation":3,"kid":"33333333333333333333333333333333","id":"99999999999999999999999999999999","video":{"content":{"namespace":"addon:44444444444444444444444444444444","type":"tv","id":"news"},"id":"news-live"},"positionSeconds":90,"durationSeconds":100,"completed":false,"endedAt":3000,"expiresAt":604803000},"expectedProgress":{"value":0.9,"at":[3000,0,"a1b2c3d4e5f60718"],"viewing":0,"seconds":90}}
+  ],
+  "mergeCases": [
+    {"name":"later viewing wins video progress","a":{"value":0.9,"at":[3000,0,"aaaaaaaaaaaaaaaa"],"viewing":1,"seconds":90},"b":{"value":0.1,"at":[2000,0,"bbbbbbbbbbbbbbbb"],"viewing":2,"seconds":10},"expected":{"value":0.1,"at":[2000,0,"bbbbbbbbbbbbbbbb"],"viewing":2,"seconds":10}}
   ],
   "trackerCases": [
     {"name":"native TMDB identity delivers","supported":["tmdb"],"primary":{"namespace":"tmdb","type":"movie","id":"550"},"external":[],"outcome":"deliver:tmdb:movie:550"},
+    {"name":"supported TMDB primary wins before IMDb mapping","supported":["tmdb","imdb"],"primary":{"namespace":"tmdb","type":"movie","id":"550"},"external":[{"namespace":"imdb","type":"title","id":"tt0137523"}],"outcome":"deliver:tmdb:movie:550"},
     {"name":"unique IMDb mapping adapts","supported":["imdb"],"external":[{"namespace":"imdb","type":"title","id":"tt0137523"}],"outcome":"deliver:imdb:title:tt0137523"},
     {"name":"no supported mapping skips","supported":["tmdb","imdb"],"external":[],"outcome":"skipped:unsupported_identity"},
     {"name":"ambiguous supported mappings skip","supported":["imdb"],"external":[{"namespace":"imdb","type":"title","id":"tt0137523"},{"namespace":"imdb","type":"title","id":"tt9999999"}],"outcome":"skipped:unsupported_identity"},
@@ -37,5 +41,9 @@
     {"name":"reconnect dormant install keeps authority","action":"reconnect","before":"addon:22222222222222222222222222222222","after":"addon:22222222222222222222222222222222"},
     {"name":"install as new gets distinct authority","action":"new","before":"addon:22222222222222222222222222222222","after":"addon:33333333333333333333333333333333"}
   ],
-  "cutover":{"identityVersion":1,"wireMinimum":6,"oldClient":{"status":426,"error":"content_identity_v1_required","minimum":6},"dualWrite":false}
+  "approvalCases":[
+    {"name":"legacy TMDB movie approval migrates","legacy":"movie:550","expected":"c1:eyJpZCI6IjU1MCIsIm5hbWVzcGFjZSI6InRtZGIiLCJ0eXBlIjoibW92aWUifQ"},
+    {"name":"addon approval is its content key","content":{"namespace":"addon:11111111111111111111111111111111","type":"movie","id":"local-7"},"expected":"c1:eyJpZCI6ImxvY2FsLTciLCJuYW1lc3BhY2UiOiJhZGRvbjoxMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMSIsInR5cGUiOiJtb3ZpZSJ9"}
+  ],
+  "cutover":{"identityVersion":1,"wireMinimum":6,"participants":["household","profile:owner","profile:kid"],"states":["preparing","active"],"partialFailure":"roll_forward","oldClient":{"status":426,"error":"upgrade_required","min":6},"dualWrite":false}
 }

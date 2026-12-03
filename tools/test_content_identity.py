@@ -20,6 +20,19 @@ class ContentIdentityVectorsTests(unittest.TestCase):
         legacy = {"type": "tv", "id": 1399, "season": 1, "episode": 2}
         self.assertEqual(identity.migrate(legacy), identity.migrate(copy.deepcopy(legacy)))
 
+    def test_supported_primary_wins_before_external_mapping(self):
+        case = {"supported": ["tmdb", "imdb"],
+                "primary": {"namespace": "tmdb", "type": "movie", "id": "550"},
+                "external": [{"namespace": "imdb", "type": "title", "id": "tt0137523"}]}
+        self.assertEqual(identity.tracker(case), "deliver:tmdb:movie:550")
+
+    def test_video_merge_and_approval_migration_are_deterministic(self):
+        a = {"value": 0.9, "at": [3, 0, "aaaaaaaaaaaaaaaa"], "viewing": 1, "seconds": 90}
+        b = {"value": 0.1, "at": [2, 0, "bbbbbbbbbbbbbbbb"], "viewing": 2, "seconds": 10}
+        self.assertEqual(identity.merge_progress(a, b), identity.merge_progress(b, a))
+        case = {"legacy": "movie:550"}
+        self.assertEqual(identity.approval_key(case), identity.approval_key(copy.deepcopy(case)))
+
 
 if __name__ == "__main__":
     unittest.main()

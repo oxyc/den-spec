@@ -61,11 +61,39 @@ supported; otherwise it may use exactly one supported external mapping. With non
 Progress and receipts stay saved in Den. An addon id is never sent in a TMDB/IMDb field and an unrepresentable
 delivery is not retried forever.
 
-## 4. Where identity is used
+## 4. Format-6 records
 
-The content identity keys library/title entries, watchlist and other saved items. The video identity keys resume,
-episode/video selection, watched state, playback receipts and subtitle preference/selection. Every receipt carries
-both identities; a receiver rejects a video whose nested content differs from the receipt content.
+Format 6 uses library-v4's framing, bounds, stamps, CAS/write-back and unknown preservation. It replaces v4's
+numeric title/season layout with two logical documents; their logical names (and HMAC inputs) are exactly
+`title:<c1 key>` and `video:<v1 key>`. The identity carried by a document MUST reproduce the key in its name.
+
+```json
+{"format":6,"kind":"title","content":{"namespace":"addon:11111111111111111111111111111111","type":"movie","id":"local-7"},"status":{"value":"watchlist","at":[1790000000000,0,"a1b2c3d4e5f60718"]}}
+{"format":6,"kind":"video","video":{"content":{"namespace":"addon:11111111111111111111111111111111","type":"movie","id":"local-7"},"id":"local-7"},"register":{"progress":{"value":0.4,"at":[1790000001000,0,"a1b2c3d4e5f60718"],"viewing":1,"seconds":420},"imported":false,"plays":{},"cleared":null}}
+```
+
+A title document has `format`, `kind`, `content`, and any of library-v4's title fields except `resume` and `watch`;
+those are video state. It merges those fields exactly as library-v4 §6. A video document has only `format`, `kind`,
+`video`, `register`, and optional `resets:{"content":<stamp|null>,"group":<stamp|null>}`. `register` is exactly a
+library-v4 episode register: `progress`, `imported`, `plays`, and `cleared` have the same shapes and merge rules.
+`resets` merge each member by later stamp, null lowest; derivation applies both as v4 applies `episodesReset` and
+`seasonReset`. Document unknowns use v4 §6, with the greatest reset stamp as the monotone newest stamp. Thus merges
+remain commutative, associative and idempotent. Progress/resume is `register.progress`; watched state comes from
+`plays`/`cleared`; a live or non-episodic video uses the same shape without invented season/episode coordinates.
+
+Format-6 delivery documents keep library-v4 §9 fields and merge, replace `title` with `content`, and replace an
+episode target with `video`; their names are exactly `dlv:<provider>:<account>:<c1 key>` for title targets and
+`dlv:<provider>:<account>:<v1 key>` for video targets. No format-4 document accepts these
+fields, and a format-6 writer never writes a numeric title/season document.
+
+Playback-receipts-v2's routed envelope, AAD, HPKE domain, queue and replay rules stay v2. In an activated identity-v1
+household its §7 plaintext instead contains `identityVersion:1` and `video:<video identity>`, omits
+`title`/`season`/`episode`, and is allowed up to 1,792 JCS bytes; all other receipt members and checks are unchanged.
+The nested content is the receipt's content identity. Applying it writes that exact video document's `progress` and
+the replay row atomically under playback-receipts-v2 §8. A legacy plaintext is accepted only before activation.
+
+The content identity keys saved/title state. The video identity keys resume, video selection, watched state,
+playback receipts and subtitle preference/selection.
 
 Source and subtitle requests carry both stable identities plus a mutable locator:
 `{"addon":"addon:<authority>","type":<original type>,"id":<original request id>}`. The authority resolves through
@@ -73,21 +101,38 @@ the current installation record to today's configuration and URL. Locators, stre
 ids are not identity and may be renewed without changing saved state. For addon-owned content the locator values
 normally equal its original fields; a source addon serving TMDB content may instead use its own IMDb-based locator.
 
-## 5. One-time migration and cutover
+## 5. Kid approvals
 
-Content identity v1 is the explicit **library wire minimum 6** cutover. Before activation, all current household
-clients that can write library/playback state must advertise wire 6 and content identity 1. The migrator rewrites
-every legacy TMDB content coordinate and derived film/episode video coordinate by the rules in §1, rewrites row
-names from their new keys, preserves all stamps, values, plays, progress, receipts and saved timestamps exactly,
-and raises the library minimum to 6 in the same generation-changing commit. Profile households do this for every
-live activity library before marking the household activated. Settings and addon authorities are not re-created.
-New title, season and delivery documents carry `format: 6`, replace their old `title` with the content identity,
-and otherwise retain library-v4's fields and semantics; their names use the `c1:` key rather than colon-joining the
-identity. A new progress/receipt record uses the `v1:` key. The new name is checked against the identity it carries.
+On activation profiles-v1 §5.1 approval documents become `format:6, schema:2`. Their logical name, ownership and
+merge do not change, but every approval key is exactly the title's `c1:` key. This permits addon-owned titles and
+keeps two addons' equal local ids separate. The migrator maps schema-1 `movie:<id>`/`tv:<id>` keys to the canonical
+TMDB content key, copies each stamped entry and every extension byte-for-byte, and then writes schema 2. The mapping
+is one-to-one; if replay meets an already-created destination, the ordinary per-key approval merge decides it.
+Tombstones are migrated too. Until the household activates, schema 1 remains authoritative; afterwards schema 1 is
+neither read nor written, so existing approvals are preserved without dual writes.
 
-At minimum 6 only the v1 shapes are read or written. Requests below wire 6 receive HTTP 426
-`{"error":"content_identity_v1_required","minimum":6}` and clients show the blocking force-update flow; they do
-not open a blank library. Queued legacy TMDB operations are translated by the same deterministic rule after update.
-There was no legacy addon-owned shape to translate. There is no dual write, fallback to numeric title fields, or
-rollback to a lower minimum. The fixtures in
+## 6. One-time migration and cutover
+
+Content identity v1 is the explicit **library wire minimum 6** cutover. Participants are the household control
+library and every live persistent-profile activity library named by its profiles directory (or the single activity
+library in a household without profiles); Visitor and deleted/dormant profile libraries do not participate.
+
+Den-edge durably records one `identity-cutover-v1` record under the household id: `{attempt,state,libraries}`, where
+`attempt` is 32 lowercase hex, `state` is `preparing` or `active`, and `libraries` is the fixed sorted participant
+set. The `active` record is the household activation marker. While `preparing`, mutations to every participant return the
+existing `409 migration_in_progress`; reads continue. Each generation-changing library rewrite converts title,
+video and delivery documents by §4, approvals by §5, and atomically raises that library's minimum to 6. Film
+`resume`/`watch` becomes its `movie` video register; each episode register becomes its derived episode video;
+`episodesReset` and `seasonReset` become the two reset members. All stamps, extensions, values, plays, progress,
+receipts and saved timestamps are copied exactly. Settings and addon authorities are not recreated.
+
+After every listed library is at minimum 6 and verifies its format-6 rows, one durable commit changes the marker to
+`active` and releases the mutation fence. A crash before any rewrite may abort; after the first rewrite recovery
+must replay the same attempt and roll forward. Rewrites and the final transition are idempotent, so partial failure
+cannot expose mixed writes or require rollback. During recovery clients show setup in progress; they never treat an
+empty projection as the library. There are no dual writes, and an active marker/minimum never falls back.
+
+At minimum 6 only the v1 shapes are read or written. Requests with `x-den-wire < 6` use the generic library gate:
+HTTP 426 `{"error":"upgrade_required","min":6}`. A capable client maps minimum 6 to the blocking content-identity
+update flow. Queued legacy TMDB operations are translated by the same deterministic rules after update. The fixtures in
 [`vectors/content-identity-v1.json`](../vectors/content-identity-v1.json) pin identities, migration and policy.

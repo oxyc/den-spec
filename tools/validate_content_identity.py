@@ -44,9 +44,63 @@ def migrate(legacy):
     return content, {"content": content, "id": video_id}
 
 
+def stamp_valid(value):
+    return (isinstance(value, list) and len(value) == 3
+            and all(type(value[i]) is int and value[i] >= 0 for i in (0, 1))
+            and isinstance(value[2], str) and re.fullmatch(r"(?:|[0-9a-f]{16})", value[2]) is not None)
+
+
+def progress_valid(value):
+    return (isinstance(value, dict) and set(value) == {"value", "at", "viewing", "seconds"}
+            and isinstance(value["value"], (int, float)) and 0 <= value["value"] <= 1
+            and stamp_valid(value["at"]) and type(value["viewing"]) is int and value["viewing"] >= 0
+            and type(value["seconds"]) is int and value["seconds"] >= 0)
+
+
+def video_document(video, progress):
+    assert video_valid(video) and progress_valid(progress)
+    return {"format": 6, "kind": "video", "video": video,
+            "register": {"progress": progress, "imported": False, "plays": {}, "cleared": None}}
+
+
+def operation(case):
+    if case["operation"] == "save":
+        assert content_valid(case["content"]) and stamp_valid(case["at"])
+        return {"format": 6, "kind": "title", "content": case["content"],
+                "status": {"value": "watchlist", "at": case["at"]}}
+    if case["operation"] == "progress":
+        return video_document(case["video"], case["progress"])
+    receipt = case["receipt"]
+    required = {"v", "identityVersion", "household", "route", "binding", "generation", "kid", "id",
+                "video", "positionSeconds", "durationSeconds", "completed", "endedAt", "expiresAt"}
+    assert set(receipt) == required and receipt["v"] == 2 and receipt["identityVersion"] == 1
+    assert all(re.fullmatch(r"[0-9a-f]{32}", receipt[name]) for name in ("household", "route", "binding", "kid", "id"))
+    assert video_valid(receipt["video"]) and len(canonical(receipt)) <= 1792
+    assert 0 <= receipt["positionSeconds"] <= receipt["durationSeconds"] and receipt["durationSeconds"] > 0
+    assert receipt["expiresAt"] == receipt["endedAt"] + 604800000
+    value = 1 if receipt["completed"] else receipt["positionSeconds"] / receipt["durationSeconds"]
+    return {"value": value, "at": [receipt["endedAt"], 0, "a1b2c3d4e5f60718"],
+            "viewing": 0, "seconds": receipt["positionSeconds"]}
+
+
+def merge_progress(a, b):
+    assert progress_valid(a) and progress_valid(b)
+    rank = lambda p: (p["viewing"], p["value"], p["at"], p["seconds"], canonical(p))
+    return max((a, b), key=rank)
+
+
+def approval_key(case):
+    if "content" in case:
+        return key("c1:", case["content"])
+    kind, ident = case["legacy"].split(":", 1)
+    return key("c1:", {"namespace": "tmdb", "type": kind, "id": ident})
+
+
 def tracker(case):
-    candidates = ([case["primary"]] if "primary" in case else []) + case["external"]
-    matches = [item for item in candidates
+    primary = case.get("primary")
+    if primary and primary["namespace"] in case["supported"] and primary["type"] != "live":
+        return f"deliver:{primary['namespace']}:{primary['type']}:{primary['id']}"
+    matches = [item for item in case["external"]
                if item["namespace"] in case["supported"] and item["type"] != "live"]
     if len(matches) != 1:
         return "skipped:unsupported_identity"
@@ -67,7 +121,12 @@ def main():
     for case in vectors["migrationCases"]:
         assert migrate(case["legacy"]) == (case["content"], case["video"]), case["name"]
         assert case["beforeState"] == case["afterState"], case["name"]
-    assert all(case["outcome"] == "stored" for case in vectors["operationCases"])
+    for case in vectors["operationCases"]:
+        actual = operation(case)
+        assert actual == case.get("expected", case.get("expectedProgress")), case["name"]
+    for case in vectors["mergeCases"]:
+        assert merge_progress(case["a"], case["b"]) == case["expected"], case["name"]
+        assert merge_progress(case["b"], case["a"]) == case["expected"], case["name"]
     for case in vectors["trackerCases"]:
         assert tracker(case) == case["outcome"], case["name"]
     for case in vectors["maturityCases"]:
@@ -75,10 +134,15 @@ def main():
         assert case["minimumAge"] is None and case["outcome"] == expected, case["name"]
     for case in vectors["lifecycleCases"]:
         assert (case["before"] == case["after"]) == (case["action"] != "new"), case["name"]
-    assert vectors["cutover"] == {"identityVersion": 1, "wireMinimum": 6,
-                                  "oldClient": {"status": 426, "error": "content_identity_v1_required",
-                                                "minimum": 6}, "dualWrite": False}
-    print("content-identity-v1: identity, migration, tracker, maturity, lifecycle and cutover fixtures valid")
+    for case in vectors["approvalCases"]:
+        assert approval_key(case) == case["expected"], case["name"]
+    cutover = vectors["cutover"]
+    assert cutover == {"identityVersion": 1, "wireMinimum": 6,
+                       "participants": ["household", "profile:owner", "profile:kid"],
+                       "states": ["preparing", "active"], "partialFailure": "roll_forward",
+                       "oldClient": {"status": 426, "error": "upgrade_required", "min": 6},
+                       "dualWrite": False}
+    print("content-identity-v1: records, merge, migration, tracker, approvals and cutover valid")
     return 0
 
 
