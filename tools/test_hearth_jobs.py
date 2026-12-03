@@ -84,6 +84,18 @@ class HearthJobsVectorsTests(unittest.TestCase):
         })
         self.assertFalse({"lease", "release", "race", "providerPoll", "progress"} & keys)
 
+    def test_reordered_snapshot_replays_the_same_graph_and_receipt_hash(self):
+        conversion = self.vectors["conversion"]
+        first = jobs.convert(conversion)
+        reordered = copy.deepcopy(conversion)
+        reordered["legacyRows"].reverse()
+        replayed = jobs.convert(reordered)
+        self.assertEqual(
+            replayed["marker"]["conversion"]["receiptHash"],
+            first["marker"]["conversion"]["receiptHash"],
+        )
+        self.assertEqual(replayed, first)
+
     def test_conversion_crash_rolls_forward_then_returns_stored_receipts(self):
         vector = self.vectors["conversionRecovery"]
         results = jobs.conversion_recovery_results(vector, self.vectors["conversion"])
@@ -171,14 +183,20 @@ class HearthJobsVectorsTests(unittest.TestCase):
 
     def test_fence_acknowledgements_survive_restart_before_activation(self):
         vector = self.vectors["legacyFenceTransitions"]
-        self.assertEqual(
-            jobs.fence_results(vector), [step["expected"] for step in vector["steps"]]
-        )
+        results = jobs.fence_results(vector, self.vectors["conversion"])
+        self.assertEqual(results, [step["expected"] for step in vector["steps"]])
+        self.assertNotIn("minimumClientGeneration", results[-2]["marker"])
+        self.assertEqual(results[-1]["marker"], self.vectors["conversion"]["expected"]["marker"])
 
-    def test_hearth_cannot_activate_before_both_fences_acknowledge(self):
+    def test_conversion_commit_waits_for_both_fences(self):
         vector = self.vectors["legacyFencePrematureActivation"]
         with self.assertRaisesRegex(ValueError, vector["steps"][-1]["expectedError"]):
-            jobs.fence_results(vector)
+            jobs.fence_results(vector, self.vectors["conversion"])
+
+    def test_hearth_cannot_activate_after_fences_without_conversion(self):
+        vector = self.vectors["legacyFenceUncommittedActivation"]
+        with self.assertRaisesRegex(ValueError, vector["steps"][-1]["expectedError"]):
+            jobs.fence_results(vector, self.vectors["conversion"])
 
     def test_shared_work_is_cancelled_only_after_last_reference(self):
         vector = self.vectors["sharedWorkCancellation"]

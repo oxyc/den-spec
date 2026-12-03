@@ -481,7 +481,7 @@ def convert(conversion):
     adoptions = []
     receipts = []
     cutover_id = marker["cutoverId"]
-    for row in conversion["legacyRows"]:
+    for row in sorted(conversion["legacyRows"], key=lambda item: item["name"]):
         meaning = legacy_meaning(row, observations)
         meaning["sourceName"] = row["name"]
         items.append(meaning)
@@ -568,6 +568,7 @@ def convert(conversion):
             "status": request_status,
             "requestedAt": min(item["requestedAt"] for item in items),
         })
+    receipts.sort(key=lambda receipt: receipt["sourceName"])
     receipt_hash = hashlib.sha256(canonical(receipts).encode()).hexdigest()
     return {
         "marker": {
@@ -662,7 +663,7 @@ def shared_work_results(vector):
     return results
 
 
-def fence_results(vector):
+def fence_results(vector, conversion):
     marker = copy.deepcopy(vector["initial"])
     results = []
     for step in vector["steps"]:
@@ -673,15 +674,23 @@ def fence_results(vector):
                 "edge": {"state": "pending"},
                 "legacyScheduler": {"state": "pending"},
             }
+            marker["conversion"] = {"state": "pending"}
         elif event in {"ack_edge", "ack_legacy_scheduler"}:
             name = "edge" if event == "ack_edge" else "legacyScheduler"
             marker["fences"][name] = {"state": "acknowledged", "at": step["at"]}
         elif event == "hearth_restart":
             pass
-        elif event == "activate":
+        elif event == "commit_conversion_and_activate":
             if any(fence["state"] != "acknowledged" for fence in marker["fences"].values()):
                 fail("legacy_fence_not_acknowledged")
-            marker["phase"] = "active"
+            candidate = copy.deepcopy(conversion)
+            candidate["marker"] = copy.deepcopy(marker)
+            candidate["marker"]["minimumClientGeneration"] = conversion["marker"][
+                "minimumClientGeneration"
+            ]
+            marker = convert(candidate)["marker"]
+        elif event == "activate":
+            fail("conversion_not_committed")
         else:
             fail()
         authority = {
@@ -876,19 +885,29 @@ def main():
         raise AssertionError("a second adoption operation was accepted")
 
     fence = vectors["legacyFenceTransitions"]
-    assert fence_results(fence) == [step["expected"] for step in fence["steps"]]
+    assert fence_results(fence, conversion) == [step["expected"] for step in fence["steps"]]
     premature = vectors["legacyFencePrematureActivation"]
     try:
-        fence_results(premature)
+        fence_results(premature, conversion)
     except ValueError as error:
         assert str(error) == premature["steps"][-1]["expectedError"]
     else:
-        raise AssertionError("Hearth activated before the legacy scheduler fence acknowledged")
+        raise AssertionError("conversion committed before both legacy fences acknowledged")
+    uncommitted = vectors["legacyFenceUncommittedActivation"]
+    try:
+        fence_results(uncommitted, conversion)
+    except ValueError as error:
+        assert str(error) == uncommitted["steps"][-1]["expectedError"]
+    else:
+        raise AssertionError("Hearth activated after fences without conversion")
 
     recovery = vectors["conversionRecovery"]
     assert conversion_recovery_results(recovery, conversion) == [
         step["expected"] for step in recovery["steps"]
     ]
+    reordered_conversion = copy.deepcopy(conversion)
+    reordered_conversion["legacyRows"].reverse()
+    assert convert(reordered_conversion) == converted
 
     authority = vectors["schedulerAuthority"]
     assert [entry["phase"] for entry in authority] == ["legacy", "freezing", "active"]

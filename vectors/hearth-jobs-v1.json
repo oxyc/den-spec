@@ -400,19 +400,28 @@
   "legacyFenceTransitions": {
     "initial":{"cutoverId":"cut_7Qm2","phase":"legacy"},
     "steps":[
-      {"event":"begin_freezing","expected":{"marker":{"cutoverId":"cut_7Qm2","phase":"freezing","fences":{"edge":{"state":"pending"},"legacyScheduler":{"state":"pending"}}},"authority":{"legacyScheduler":false,"hearthScheduler":false}}},
-      {"event":"ack_edge","at":1796200900000,"expected":{"marker":{"cutoverId":"cut_7Qm2","phase":"freezing","fences":{"edge":{"state":"acknowledged","at":1796200900000},"legacyScheduler":{"state":"pending"}}},"authority":{"legacyScheduler":false,"hearthScheduler":false}}},
-      {"event":"hearth_restart","expected":{"marker":{"cutoverId":"cut_7Qm2","phase":"freezing","fences":{"edge":{"state":"acknowledged","at":1796200900000},"legacyScheduler":{"state":"pending"}}},"authority":{"legacyScheduler":false,"hearthScheduler":false}}},
-      {"event":"ack_legacy_scheduler","at":1796200950000,"expected":{"marker":{"cutoverId":"cut_7Qm2","phase":"freezing","fences":{"edge":{"state":"acknowledged","at":1796200900000},"legacyScheduler":{"state":"acknowledged","at":1796200950000}}},"authority":{"legacyScheduler":false,"hearthScheduler":false}}},
-      {"event":"activate","expected":{"marker":{"cutoverId":"cut_7Qm2","phase":"active","fences":{"edge":{"state":"acknowledged","at":1796200900000},"legacyScheduler":{"state":"acknowledged","at":1796200950000}}},"authority":{"legacyScheduler":false,"hearthScheduler":true}}}
+      {"event":"begin_freezing","expected":{"marker":{"cutoverId":"cut_7Qm2","phase":"freezing","fences":{"edge":{"state":"pending"},"legacyScheduler":{"state":"pending"}},"conversion":{"state":"pending"}},"authority":{"legacyScheduler":false,"hearthScheduler":false}}},
+      {"event":"ack_edge","at":1796200900000,"expected":{"marker":{"cutoverId":"cut_7Qm2","phase":"freezing","fences":{"edge":{"state":"acknowledged","at":1796200900000},"legacyScheduler":{"state":"pending"}},"conversion":{"state":"pending"}},"authority":{"legacyScheduler":false,"hearthScheduler":false}}},
+      {"event":"hearth_restart","expected":{"marker":{"cutoverId":"cut_7Qm2","phase":"freezing","fences":{"edge":{"state":"acknowledged","at":1796200900000},"legacyScheduler":{"state":"pending"}},"conversion":{"state":"pending"}},"authority":{"legacyScheduler":false,"hearthScheduler":false}}},
+      {"event":"ack_legacy_scheduler","at":1796200950000,"expected":{"marker":{"cutoverId":"cut_7Qm2","phase":"freezing","fences":{"edge":{"state":"acknowledged","at":1796200900000},"legacyScheduler":{"state":"acknowledged","at":1796200950000}},"conversion":{"state":"pending"}},"authority":{"legacyScheduler":false,"hearthScheduler":false}}},
+      {"event":"commit_conversion_and_activate","expected":{"marker":{"cutoverId":"cut_7Qm2","phase":"active","minimumClientGeneration":1,"legacySnapshotRevision":"legacy_rev_42","fences":{"edge":{"state":"acknowledged","at":1796200900000},"legacyScheduler":{"state":"acknowledged","at":1796200950000}},"conversion":{"state":"committed","receiptHash":"5ee983c683a53f86920f6c51f5e9e19b7f974189ec66866c566ace114685d116"},"activatedAt":1796201000000},"authority":{"legacyScheduler":false,"hearthScheduler":true}}}
     ]
   },
   "legacyFencePrematureActivation": {
     "initial":{"cutoverId":"cut_7Qm2","phase":"legacy"},
     "steps":[
-      {"event":"begin_freezing","expected":{"marker":{"cutoverId":"cut_7Qm2","phase":"freezing","fences":{"edge":{"state":"pending"},"legacyScheduler":{"state":"pending"}}},"authority":{"legacyScheduler":false,"hearthScheduler":false}}},
-      {"event":"ack_edge","at":1796200900000,"expected":{"marker":{"cutoverId":"cut_7Qm2","phase":"freezing","fences":{"edge":{"state":"acknowledged","at":1796200900000},"legacyScheduler":{"state":"pending"}}},"authority":{"legacyScheduler":false,"hearthScheduler":false}}},
-      {"event":"activate","expectedError":"legacy_fence_not_acknowledged"}
+      {"event":"begin_freezing","expected":{"marker":{"cutoverId":"cut_7Qm2","phase":"freezing","fences":{"edge":{"state":"pending"},"legacyScheduler":{"state":"pending"}},"conversion":{"state":"pending"}},"authority":{"legacyScheduler":false,"hearthScheduler":false}}},
+      {"event":"ack_edge","at":1796200900000,"expected":{"marker":{"cutoverId":"cut_7Qm2","phase":"freezing","fences":{"edge":{"state":"acknowledged","at":1796200900000},"legacyScheduler":{"state":"pending"}},"conversion":{"state":"pending"}},"authority":{"legacyScheduler":false,"hearthScheduler":false}}},
+      {"event":"commit_conversion_and_activate","expectedError":"legacy_fence_not_acknowledged"}
+    ]
+  },
+  "legacyFenceUncommittedActivation": {
+    "initial":{"cutoverId":"cut_7Qm2","phase":"legacy"},
+    "steps":[
+      {"event":"begin_freezing","expected":{"marker":{"cutoverId":"cut_7Qm2","phase":"freezing","fences":{"edge":{"state":"pending"},"legacyScheduler":{"state":"pending"}},"conversion":{"state":"pending"}},"authority":{"legacyScheduler":false,"hearthScheduler":false}}},
+      {"event":"ack_edge","at":1796200900000,"expected":{"marker":{"cutoverId":"cut_7Qm2","phase":"freezing","fences":{"edge":{"state":"acknowledged","at":1796200900000},"legacyScheduler":{"state":"pending"}},"conversion":{"state":"pending"}},"authority":{"legacyScheduler":false,"hearthScheduler":false}}},
+      {"event":"ack_legacy_scheduler","at":1796200950000,"expected":{"marker":{"cutoverId":"cut_7Qm2","phase":"freezing","fences":{"edge":{"state":"acknowledged","at":1796200900000},"legacyScheduler":{"state":"acknowledged","at":1796200950000}},"conversion":{"state":"pending"}},"authority":{"legacyScheduler":false,"hearthScheduler":false}}},
+      {"event":"activate","expectedError":"conversion_not_committed"}
     ]
   },
   "schedulerAuthority": [
