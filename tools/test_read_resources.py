@@ -31,13 +31,15 @@ class ReadResourcesVectorsTests(unittest.TestCase):
 
     def test_external_url_is_action_not_media(self):
         case = next(case for case in self.vectors["exchanges"] if case["kind"] == "sources")
-        projected = read.project_sources(case["input"]["streams"], case["assignedSourceOptionIds"])
+        projected = read.project_sources(case["request"]["authority"], case["input"]["streams"],
+                                         case["assignedSourceOptionIds"])
         self.assertEqual(projected["externalActions"][0]["kind"], "external")
         self.assertFalse(any("url" in source for source in projected["sources"]))
 
     def test_den_source_and_legacy_title_are_preserved(self):
         case = next(case for case in self.vectors["exchanges"] if case["kind"] == "sources")
-        projected = read.project_sources(case["input"]["streams"], case["assignedSourceOptionIds"])
+        projected = read.project_sources(case["request"]["authority"], case["input"]["streams"],
+                                         case["assignedSourceOptionIds"])
         self.assertEqual(projected["sources"][0]["sourceOptionId"], "src_provider_1080")
         self.assertEqual(projected["sources"][0]["readiness"], "preparing")
         self.assertEqual(projected["sources"][0]["actions"], [])
@@ -78,8 +80,44 @@ class ReadResourcesVectorsTests(unittest.TestCase):
         projected = read.project_item(case["request"]["authority"], case["input"]["meta"], True,
                                       case["assignedInlineSourceOptionIds"], self.vectors["projectionContext"])
         self.assertEqual([link["action"]["kind"] for link in projected["links"]],
-                         ["external", "catalog", "external"])
+                         ["external", "catalog", "content", "external"])
         self.assertEqual(projected["trailers"], [{"source": "harbor-trailer", "type": "Trailer"}])
+
+    def test_official_discover_link_preserves_authority_type_catalog_and_arguments(self):
+        case = next(case for case in self.vectors["exchanges"] if case["kind"] == "metadata")
+        projected = read.project_item(case["request"]["authority"], case["input"]["meta"], True,
+                                      case["assignedInlineSourceOptionIds"], self.vectors["projectionContext"])
+        action = next(link["action"] for link in projected["links"] if link["label"] == "More Drama")
+        self.assertEqual(action, {"kind": "catalog", "authority": case["request"]["authority"],
+                                  "type": "series", "catalogId": "originals",
+                                  "arguments": {"genre": "Drama"}})
+
+    def test_official_detail_link_keeps_content_and_video_ids_separate(self):
+        case = next(case for case in self.vectors["exchanges"] if case["kind"] == "metadata")
+        projected = read.project_item(case["request"]["authority"], case["input"]["meta"], True,
+                                      case["assignedInlineSourceOptionIds"], self.vectors["projectionContext"])
+        action = next(link["action"] for link in projected["links"] if link["label"] == "Play Storm")
+        self.assertEqual(action["identity"]["id"], "stock:shared")
+        self.assertEqual(action["video"], {"content": action["identity"], "id": "stock:shared:s1e2"})
+
+    def test_stream_meta_link_is_internal_action_not_external_web_action(self):
+        case = next(case for case in self.vectors["exchanges"] if case["kind"] == "sources")
+        projected = read.project_sources(case["request"]["authority"], case["input"]["streams"],
+                                         case["assignedSourceOptionIds"])
+        action = next(action for action in projected["externalActions"] if action["label"] == "Open Storm")
+        self.assertEqual(action["kind"], "content")
+        self.assertNotIn("url", action)
+        self.assertEqual(action["video"]["id"], "stock:shared:s1e2")
+
+    def test_nzb_and_archive_locators_are_ready_play_sources_without_leaking_locators(self):
+        case = next(case for case in self.vectors["exchanges"] if case["kind"] == "sources")
+        projected = read.project_sources(case["request"]["authority"], case["input"]["streams"],
+                                         case["assignedSourceOptionIds"])
+        by_name = {source.get("name"): source for source in projected["sources"]}
+        for name in ("NZB", "RAR", "ZIP", "7ZIP", "TGZ", "TAR"):
+            self.assertEqual(by_name[name]["readiness"], "ready")
+            self.assertEqual(by_name[name]["actions"], ["play"])
+            self.assertFalse(set(read.MEDIA_LOCATORS) & set(by_name[name]))
 
 
 if __name__ == "__main__":

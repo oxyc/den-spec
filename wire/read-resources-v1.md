@@ -97,8 +97,12 @@ external link action. Standard trailers retain their opaque `source` and display
 back to Hearth and do not infer a provider from it. `artwork` covers poster, background, logo, banner and shape.
 `facts` covers description, release information/time, runtime, genres, language, country, rating, directors, cast,
 writers and awards. Links become neutral `action` objects; website and HTTPS web links use
-`{"kind":"external","url":...}`. Internal Meta Links are distinct: `stremio:///discover/...` becomes a
-namespaced catalog action, `stremio:///detail/...` becomes a namespaced content action, and an unrecognized
+`{"kind":"external","url":...}`. Internal Meta Links are distinct. The official
+`stremio:///discover/<encoded transport URL>/<type>/<catalog id>?<extras>` form becomes
+`{"kind":"catalog","authority":...,"type":...,"catalogId":...,"arguments":...}`: Hearth resolves the
+transport to the configured installation authority rather than treating the transport as a content type. The
+official `stremio:///detail/<type>/<content id>[/<video id>]` form becomes a namespaced content action whose
+optional `video` is a complete video identity; the video id is never folded into the content id. An unrecognized
 internal link is unsupported. No internal link is executed as an arbitrary external URL.
 
 Videos preserve original id, title, release time, season/episode coordinates, artwork, overview, availability,
@@ -114,15 +118,19 @@ are not assigned client meaning.
 A stream answer becomes ordered `sources` plus ordered `externalActions`. A source uses source-presentation-v1's
 opaque `sourceOptionId`, independent display `name`/`description`, readiness, allowed actions, structured media,
 subtitles, country restrictions and opaque binge continuity. Upstream URL, YouTube, torrent, archive, proxy and
-header details stay behind Hearth and are consumed through playback-sessions-v1. They are not client identities.
+header details stay behind Hearth and are consumed through playback-sessions-v1. Standard `nzbUrl`, `rarUrls`,
+`zipUrls`, `7zipUrls`, `tgzUrls`, and `tarUrls` locators are invocable media locators just like `url`, `ytId`, and
+`infoHash`; they project as ready/play when no `denSource` overrides readiness. They are not client identities.
 When `denSource` is present, its `sourceOptionId`, readiness, actions and media are preserved exactly; preparing,
 unavailable, or unknown never silently becomes ready/play. When both `name` and `description` are absent, legacy
 `title` is retained verbatim as `legacyTitle`, as required by source-presentation-v1. For an ordinary stock stream
 without `denSource`, Hearth assigns the opaque option id; an invocable media locator projects as ready/play, while
 supported size, country, subtitle and binge hints keep their neutral structured form.
 
-An upstream external URL is never a source or playable media. It becomes
+An upstream HTTPS `externalUrl` is never a source or playable media. It becomes
 `{"kind":"external","label":<display text>,"url":<https URL>}` in `externalActions`, requiring an explicit open.
+When `externalUrl` is an official Stremio Meta Link, it instead becomes the same internal catalog or content
+action defined in §4 (with its display label); it is never mislabeled or opened as an external web URL.
 
 Subtitle output is ordered `tracks` with addon-local `id`, `language`, optional display `label`, and expiring
 `delivery.url`. The id is scoped to that addon response and is not content/video identity. The request retains

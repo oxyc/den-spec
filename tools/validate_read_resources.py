@@ -6,6 +6,8 @@ from urllib.parse import parse_qs, unquote, urlparse
 ROOT = Path(__file__).resolve().parents[1]
 VECTORS = ROOT / "vectors/read-resources-v1.json"
 STATES = {"declared", "recognized", "executable", "tested"}
+MEDIA_LOCATORS = ("url", "ytId", "infoHash", "nzbUrl", "rarUrls", "zipUrls",
+                  "7zipUrls", "tgzUrls", "tarUrls")
 
 
 def identity(authority, item):
@@ -48,14 +50,17 @@ def project_manifest(case, support):
 def link_action(authority, link):
     parsed = urlparse(link["url"])
     parts = [unquote(part) for part in parsed.path.split("/") if part]
-    if parsed.scheme == "stremio" and len(parts) >= 3 and parts[0] == "discover":
+    if parsed.scheme == "stremio" and len(parts) == 4 and parts[0] == "discover":
         arguments = {key: values[0] if len(values) == 1 else values
                      for key, values in parse_qs(parsed.query, keep_blank_values=True).items()}
-        return {"kind": "catalog", "authority": authority, "type": parts[1],
-                "catalogId": parts[2], "arguments": arguments}
-    if parsed.scheme == "stremio" and len(parts) >= 3 and parts[0] == "detail":
-        return {"kind": "content", "identity": {"namespace": authority,
-                "type": parts[1], "id": "/".join(parts[2:])}}
+        return {"kind": "catalog", "authority": authority, "type": parts[2],
+                "catalogId": parts[3], "arguments": arguments}
+    if parsed.scheme == "stremio" and len(parts) in {3, 4} and parts[0] == "detail":
+        content = {"namespace": authority, "type": parts[1], "id": parts[2]}
+        action = {"kind": "content", "identity": content}
+        if len(parts) == 4:
+            action["video"] = video_identity(content, parts[3])
+        return action
     if parsed.scheme == "https":
         return {"kind": "external", "url": link["url"]}
     return {"kind": "unsupported"}
@@ -108,22 +113,25 @@ def project_item(authority, raw, detailed=False, assigned_inline=None, context=N
             if video_behavior:
                 projected["behavior"] = video_behavior
             if "streams" in video:
-                projected.update(project_sources(video["streams"], assigned_inline.get(video["id"], [])))
+                projected.update(project_sources(authority, video["streams"],
+                                                 assigned_inline.get(video["id"], [])))
             videos.append(projected)
         result["videos"] = videos
     return result
 
 
-def project_sources(raw_streams, assigned):
+def project_sources(authority, raw_streams, assigned):
     sources, external = [], []
     for index, stream in enumerate(raw_streams):
         if "externalUrl" in stream:
-            external.append({"kind":"external", "label":stream.get("name") or stream.get("description") or stream.get("title") or "Open", "url":stream["externalUrl"]})
+            action = link_action(authority, {"url": stream["externalUrl"]})
+            external.append({"label": stream.get("name") or stream.get("description")
+                             or stream.get("title") or "Open", **action})
             continue
         extension = stream.get("denSource")
         if extension is None:
             assert index < len(assigned) and assigned[index]
-            invocable = any(key in stream for key in ("url", "ytId", "infoHash"))
+            invocable = any(key in stream for key in MEDIA_LOCATORS)
             source = {"sourceOptionId": assigned[index],
                       "readiness": "ready" if invocable else "unknown",
                       "actions": ["play"] if invocable else []}
@@ -217,7 +225,8 @@ def main():
             actual = project_item(case["request"]["authority"], case["input"]["meta"], True,
                                   case.get("assignedInlineSourceOptionIds"), context)
         elif case["kind"] == "sources":
-            actual = project_sources(case["input"]["streams"], case["assignedSourceOptionIds"])
+            actual = project_sources(case["request"]["authority"], case["input"]["streams"],
+                                     case["assignedSourceOptionIds"])
             assert all("externalUrl" not in source for source in actual["sources"])
         elif case["kind"] == "subtitles":
             actual = {"tracks":[project_track(track) for track in case["input"]["subtitles"]]}
