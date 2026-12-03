@@ -15,12 +15,17 @@ Every job read or command carries a client kind (`web` or `native`) and a non-ne
 generation. A successful response advertises:
 
 ```json
-{"denJobs":{"version":1,"minimumClientGeneration":1,"cutoverId":"cut_7Qm2","phase":"active"}}
+{"denJobs":{"version":1,"targetResolution":1,"minimumClientGeneration":1,"cutoverId":"cut_7Qm2","phase":"active"}}
 ```
 
 The identifiers in this contract are non-empty opaque strings. Callers compare an identifier only for equality and
-MUST NOT parse, derive or substitute it. In particular, job, command, request, reference, work and cutover ids are
+MUST NOT parse, derive or substitute it. In particular, target, job, command, request, reference, work and cutover ids are
 not content ids, source-option ids, release identities, playback-session ids, continuity ids or media URLs.
+
+`targetResolution: 1` is the additive capability for the descriptor and route in §2. Its advertisement neither
+changes the cutover phase nor grants scheduler authority. The existing client-generation gate applies to target
+resolution before its route is handled, and `freezing` returns the same HTTP 503 `jobs_cutover_in_progress` before
+lookup or registration. The operation itself never starts preparation.
 
 The gate runs before route handling, idempotency lookup or any side effect:
 
@@ -120,6 +125,54 @@ client sends only an advertised action and refreshes after any conflict. Playbac
 capabilities are obtained through the source/playback contracts; a completed job does not turn its id or an old URL
 into a playback capability.
 
+### Target descriptors and resolution
+
+A **target descriptor** is the one durable, Hearth-owned companion for an opaque target. It carries the target,
+content-identity-v1 content identity, the applicable video identity for a film or episode or group identity for a
+season, and only available display-safe facts:
+
+```json
+{
+  "target":{"kind":"episode","ref":"target_harbor_s1e2"},
+  "content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},
+  "video":{"content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"id":"harbor:s1e2"},
+  "name":"Harbor Lights",
+  "videoTitle":"Still Water",
+  "season":1,
+  "episode":2,
+  "artwork":{"poster":"https://images.invalid/harbor.jpg"},
+  "displayLocale":"en-US"
+}
+```
+
+`name` and `displayLocale` are always present. `videoTitle`, `season`, `episode` and `artwork` are present only when
+known; artwork retains neutral display roles such as poster, background, logo, banner and shape. A season replaces
+`video` with its complete `group` identity. The nested identities reproduce `content`, and descriptor `target.kind`
+selects the applicable identity. Descriptors contain no provider or release identity, cache result, ticket,
+temporary URL, polling state, candidates or ranking. They are not source or playback capabilities.
+
+An authenticated client resolves a target with `POST /den/<config>/jobs/targets/resolve`. The body is exactly one
+of these provider-neutral shapes:
+
+```json
+{"kind":"episode","content":{"namespace":"tmdb","type":"tv","id":"1399"},"video":{"content":{"namespace":"tmdb","type":"tv","id":"1399"},"id":"episode:2:1"}}
+{"kind":"season","content":{"namespace":"tmdb","type":"tv","id":"1399"},"group":{"content":{"namespace":"tmdb","type":"tv","id":"1399"},"id":"season:2"}}
+```
+
+`film` also uses `video`. These content-identity shapes preserve arbitrary addon types and ids, so they remain a
+practical superset of Stremio identities. The body cannot contain a client-created target, episode list, release
+selection, presentation field or provider locator. Hearth applies the authenticated profile's ordinary content
+policy and selected interface locale from authenticated request context. It returns
+`{"target":<opaque target>,"descriptor":<target descriptor>}` only after durably registering both. The durable
+key is the authenticated configuration authority plus `kind` and the exact neutral content/video-or-group
+identity. Repeating it returns the same target. A different locale may change only display fields and
+`displayLocale`; it cannot change the target or identities.
+
+Before returning a season, Hearth obtains and durably registers the authoritative ordered video catalog for that
+exact group. Registration includes unavailable and unaired videos and does not require any playable source. A
+later season `start` uses that registered catalog, so the client neither supplies an episode list nor derives one
+from currently playable streams.
+
 ### Work references and owners
 
 Hearth may let several jobs share provider work, such as episodes in one season release. It records each membership
@@ -163,9 +216,10 @@ returns the stored result, including the same request, reference and job ids, wi
 with a different payload returns HTTP 409 `command_id_conflict`. A command naming another or retired `cutoverId`
 returns HTTP 409 `cutover_changed` without a side effect.
 
-- **`start`** takes `kind` and `target`. For a film or episode it creates a request, request reference and `queued`
-  job. For a season it creates one season request and, in the same command transaction, a distinct reference/job for
-  every currently known episode; executable episodes are `queued` and unavailable episodes are `wanted`. The result
+- **`start`** takes `kind` and `target`. The target must already have its Hearth-owned descriptor. For a film or
+  episode it creates a request, request reference and `queued` job. For a season it creates one season request and,
+  in the same command transaction, a distinct reference/job for every video in the authoritative registered
+  catalog; executable episodes are `queued` and unavailable or unaired episodes are `wanted`. The result
   contains every created reference/job id in episode order. Exact command replay returns those arrays unchanged and
   cannot allocate another episode job. Hearth may attach another request for the same episode target to an existing
   non-cancelled job, but this does not merge request histories.
@@ -184,8 +238,25 @@ that command id, so losing and repeating the response cannot later apply the com
 ## 4. Reads, lost responses and restarts
 
 Hearth exposes reads by `commandId`, `requestId` and `jobId`, plus a household list returning the request references
-needed to assemble seasons and history. A caller that loses a response repeats the exact command or reads its
-command id. It MUST NOT invent a second command merely because the first response was lost.
+needed to assemble seasons and history. The deployed job-read envelope remains exactly:
+
+```json
+{
+  "denJobs":{"version":1,"targetResolution":1,"minimumClientGeneration":1,"cutoverId":"cut_7Qm2","phase":"active"},
+  "records":{"requests":[],"references":[],"jobs":[]},
+  "targets":[]
+}
+```
+
+`records` is the unchanged Core-validated records object: it has exactly `requests`, `references` and `jobs`, whose
+member shapes do not change. `targets` is an additive top-level companion outside `records`; it contains exactly the
+descriptors needed by the returned request and job records in the selected display locale. It MUST NOT be inserted
+inside `records` or any command result, request, request-reference or job record. This same outer placement applies
+to the household list, a request-scoped read, a job-scoped read and the records returned when reading a command
+result. Command-result identity and result fields retain their existing semantics; its associated records use the
+envelope above. Private work records, adoption records and migration receipts are never members of a client read. A
+caller that loses a response repeats the exact command or reads its command id. It MUST NOT invent a second command
+merely because the first response was lost.
 
 Command results, records, progress and the marker are ordinary durable Hearth state. On restart Hearth loads them
 before accepting commands or scheduling. It resumes an active job with the same `jobId` and attempt. External work
@@ -220,7 +291,7 @@ marker. The coordinated release proceeds as follows:
    accepted before its fence and durably acknowledges the same cutover id. A crash preserves each acknowledgement;
    neither scheduler may begin work while either is pending or while conversion is pending.
 3. Only after both acknowledgements, Hearth reads the named final frozen legacy revision and converts it in one
-   durable commit. That commit installs the requests, references, jobs, work references, per-row migration receipts,
+   durable commit. That commit installs the requests, references, jobs, target descriptors, work references, per-row migration receipts,
    adoption records and `active` marker with `conversion.state=committed`. The marker's `receiptHash` covers the
    ordered receipts, so restart can distinguish an installed conversion from an uncommitted attempt.
 4. Only `active` authorizes Hearth's scheduler and v1 commands. The old scheduler and mutations are never
@@ -277,13 +348,20 @@ work reference.
 
 Allocation is Hearth-owned: clients and conversion inputs never supply output ids (the expected vector output
 asserts them). Re-running before commit yields the same entire graph, and after commit returns the stored receipts.
-Requests, references, jobs, works, work references, adoption records, receipts and the `active` marker are one
+Requests, references, jobs, target descriptors, works, work references, adoption records, receipts and the `active` marker are one
 commit, so the new scheduler cannot observe a job before its shared-work ownership exists.
+
+Conversion installs one descriptor for every converted target, including `completed` and `cancelled` history. It
+derives neutral TMDB content/video identities from the validated frozen row coordinate and uses display facts from
+that row. When those facts cannot be re-resolved, the trusted Edge cutover may hand Hearth a validated presentation
+keyed by the exact source row name and frozen snapshot revision; it contains only presentation fields and cannot
+replace identities or targets. A title-less tombstone uses a generic display name rather than invented metadata.
+Descriptor installation is part of the same single conversion commit as the graph and marker.
 
 Each migration receipt names the source row and snapshot revision, its neutral classification and the exact
 request/reference/job/work/work-reference/adoption ids (nullable when no live work or adoption exists). Conversion
 preserves targets, the exact requested episode set, original `queuedAt` (or the tombstone stamp), cancellation and
-completed history. It
+completed history. Receipts remain private Hearth recovery state and are not returned through job reads. It
 deliberately discards the distributed lease and its clocks, release identity and ticket, temporary URLs and proxy
 headers, tried/candidate/ranking data, retries/backoff, race entries and stage, reannounce flags, provider polling
 answers, progress/rate/ETA/seeds/peers, and local scheduler clocks. These are execution mechanics, not user intent.
@@ -304,6 +382,9 @@ snapshot/cutover; a crash after it observes the committed marker and receipts an
 per-reference cancellation, per-episode season start/retry/cancel idempotency, lost responses and restarts, exact
 library-v4 queued/wanted/completed/cancelled rows, conservative direct-episode conversion, explicit-season
 expansion, deterministic shared-work allocation and migration receipts, discarded execution fields, explicit fence
-acknowledgement/replay, old-client and stale-Web gates, legacy `/wanted` refusal, repeated one-work adoption
-response, and request/playback/work last-owner cancellation. Validate it with
+acknowledgement/replay, old-client and stale-Web gates, legacy `/wanted` refusal, one connected authenticated
+empty-source resolution/start/read journey, authoritative unavailable/unaired season registration, locale-stable
+targets, the exact list/request/job/command-read descriptor companion placement,
+converted completed/cancelled descriptors, provider-field exclusion, repeated one-work adoption response, and
+request/playback/work last-owner cancellation. Validate it with
 `python3 tools/validate_hearth_jobs.py`.
