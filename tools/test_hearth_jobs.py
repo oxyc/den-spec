@@ -89,7 +89,26 @@ class HearthJobsVectorsTests(unittest.TestCase):
         results = jobs.conversion_recovery_results(vector, self.vectors["conversion"])
         self.assertEqual(results, [step["expected"] for step in vector["steps"]])
         self.assertEqual(results[0]["requestIds"], results[2]["requestIds"])
+        self.assertEqual(results[0]["workIds"], results[2]["workIds"])
         self.assertFalse(results[-1]["allocatedThisStep"])
+
+    def test_conversion_groups_one_legacy_release_into_one_neutral_work_operation(self):
+        converted = jobs.convert(self.vectors["conversion"])
+        receipts = {receipt["sourceName"]: receipt for receipt in converted["migrationReceipts"]}
+        one = receipts["download:tv:1399:2:1"]
+        three = receipts["download:tv:1399:2:3"]
+        self.assertEqual(one["workId"], three["workId"])
+        self.assertNotEqual(one["workReferenceId"], three["workReferenceId"])
+        self.assertEqual(one["adoptionId"], three["adoptionId"])
+        self.assertEqual(sum(adoption["workId"] == one["workId"] for adoption in converted["adoptions"]), 1)
+        self.assertNotIn("season-pack", json.dumps(converted, sort_keys=True))
+
+    def test_migrated_shared_release_cancels_only_after_its_last_owner(self):
+        converted = jobs.convert(self.vectors["conversion"])
+        vector = self.vectors["migrationSharedReleaseCancellation"]
+        results = jobs.migration_shared_work_results(vector, converted)
+        self.assertFalse(results[0]["cancelProviderWork"])
+        self.assertTrue(results[1]["cancelProviderWork"])
 
     def test_adoption_recovery_rejects_a_second_operation(self):
         with self.assertRaisesRegex(ValueError, "second_adoption_operation"):
@@ -102,8 +121,45 @@ class HearthJobsVectorsTests(unittest.TestCase):
         recovered = jobs.adoption_recovery(self.vectors["adoptionRecovery"])
         self.assertEqual(recovered["state"], "consumed")
         self.assertEqual(recovered["response"], {
-            "decision": "adopted", "providerOperationId": "provider-op-551"
+            "decision": "adopted", "providerOperationId": "provider-op-pack"
         })
+
+    def test_legacy_tv_rows_convert_to_direct_episode_requests(self):
+        converted = jobs.convert(self.vectors["conversion"])
+        vector = self.vectors["directEpisodeConversion"]
+        requests = [
+            request for request in converted["requests"]
+            if request["target"]["ref"].startswith("legacy-content:tv:")
+        ]
+        self.assertEqual(len(requests), 3)
+        self.assertTrue(all(request["kind"] == "episode" for request in requests))
+        receipt = next(
+            receipt for receipt in converted["migrationReceipts"]
+            if receipt["sourceName"] == vector["sourceName"]
+        )
+        direct = next(request for request in requests if request["requestId"] == receipt["requestId"])
+        self.assertEqual(direct["kind"], vector["expectedKind"])
+        self.assertEqual(sum(
+            reference["requestId"] == direct["requestId"]
+            for reference in converted["references"]
+        ), vector["expectedReferenceCount"])
+        store = jobs.CommandStore(
+            {key: converted[key] for key in ("requests", "references", "jobs")},
+            {}, self.vectors["cutoverId"],
+        )
+        event = copy.deepcopy(self.vectors["seasonExpansion"]["event"])
+        event["requestId"] = direct["requestId"]
+        with self.assertRaisesRegex(ValueError, vector["appendError"]):
+            store.append_episode(event)
+
+    def test_explicit_season_request_can_append_discovered_episode_once(self):
+        vector = self.vectors["seasonExpansion"]
+        case = self.commands[vector["commandCase"]]
+        store = jobs.CommandStore(case["initial"], case["allocations"], self.vectors["cutoverId"])
+        store.execute(case["steps"][0]["command"])
+        self.assertEqual(store.append_episode(vector["event"]), vector["expected"])
+        self.assertEqual(store.append_episode(vector["event"]), vector["expected"])
+        self.assertEqual(list(store.references), vector["finalReferenceIds"])
 
     def test_scheduler_authority_never_overlaps(self):
         authority = self.vectors["schedulerAuthority"]

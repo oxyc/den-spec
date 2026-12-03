@@ -68,6 +68,11 @@ or completed. Discovery of another episode atomically appends its reference/job 
 replace the request, reuse a sibling reference, or discard prior history. Provider work may still be shared by
 those episode jobs under *Work references* below.
 
+Only a request originally accepted with `kind: season` has that expansion behavior. An episode request never gains
+sibling episodes, even when another request names the same series and season. The append is a Hearth-owned durable
+event: it allocates one new reference/job, stores both before scheduling, and replay of the same discovered episode
+returns the existing pair.
+
 A **request reference** is the durable join from intent to execution:
 
 ```json
@@ -120,6 +125,10 @@ into a playback capability.
 Hearth may let several jobs share provider work, such as episodes in one season release. It records each membership
 as a private durable **work reference** containing opaque `workId`, `workReferenceId` and `jobId`. None is a provider
 release identity and none is returned in the client job projection.
+
+A private work record contains its opaque `workId` and neutral `queued`, `active` or `cancelled` state. The private
+work-reference graph is the only post-cutover join from jobs to provider execution. Provider identity and tickets
+remain server execution data and are absent from requests, jobs, client reads and migration receipts.
 
 An active request reference is one job owner. Playback-sessions-v1 adds durable preparation and live session owners
 to the same job; those are not a second kind of job or scheduler. Playback registers an owner in the same durable
@@ -225,7 +234,11 @@ but it cannot restore the old writer after `freezing` or run both schedulers.
 ### What converts
 
 The conversion input is the final library-v4 snapshot itself: schema-2 `set:download:<content>` rows, the
-`set:download-lease` row, and durable probe receipts captured during the frozen barrier. It does not contain a
+`set:download-lease` row, and durable probe receipts captured during the frozen barrier. The old Hearth `/wanted`
+file, when configured, contains per-install items with one episode `key`, `season`, `episode`, retry schedule and
+search inputs; it neither groups items nor records whether a season button or an episode button created a row.
+It may confirm the frozen search state of the same exhausted rows, but cannot create another request or widen one
+to a season. The conversion does not contain a
 made-up `legacyState`, `requestGroup`, caller-supplied allocation table or reconstructed client object. Hearth
 validates and interprets the exact library-v4 §17 values and stamps:
 
@@ -239,36 +252,47 @@ validates and interprets the exact library-v4 §17 values and stamps:
 The final snapshot produces the following durable meaning:
 
 - a queued film or episode becomes an active request/reference and a `queued` job;
-- a live item known to be in progress becomes an active request/reference and an `active` job with one adoption
-  allowance;
+- a live item known to be in progress becomes an active request/reference and an `active` job whose shared work has
+  one adoption allowance;
 - an exhausted entry without a release and every durable `/wanted` episode becomes a `wanted` job;
-- a season remains one season request with references to its queued, wanted, active or completed episode jobs;
+- every legacy TV row becomes exactly one episode request, because neither library-v4 nor `/wanted` durably records
+  broader season intent; no later discovery appends to it;
 - a ready/announced entry becomes a `completed` job and completed request reference; and
 - a removal/cancellation becomes cancelled request history. It is not resurrected merely because provider work is
   still visible.
 
-For each film row Hearth creates a film request. It groups TV episode rows by their exact legacy
-`(mediaId, season)` coordinate into one season request with one reference/job per row; this is the only grouping
-available in library-v4, where a season is one row per episode. A row name and the frozen `cutoverId` are the stable
-source keys. Hearth allocates every request, reference, job, adoption and provider operation id by its specified
-domain-separated deterministic allocator over those keys: `prefix + "_" + first16hex(SHA-256(JCS([prefix,
-cutoverId, sourceKey])))`. A request source key is `direct:<row-name>` for a film or
-`season:tv:<mediaId>:<season>` for TV; every other source key is the exact row name. Allocation is Hearth-owned:
-clients and conversion inputs never supply output ids (the expected vector output asserts them). Re-running before
-commit yields the same ids, and after commit returns the stored receipts.
+For each film row Hearth creates one film request, and for each TV row it creates one episode request. The request
+source key is `direct:<row-name>`; reference, job and work-reference source keys are the exact row name. A row name
+and the frozen `cutoverId` are stable conversion inputs.
+
+Before creating any provider operation, Hearth decodes the real durable `release.identity` from every queued or
+active row and partitions those rows by exact identity. It creates one private neutral work record per partition and
+one independent work reference per member job. Work, adoption and provider-operation source keys are
+`release:<identity>`; their ids use the same domain-separated deterministic allocator:
+`prefix + "_" + first16hex(SHA-256(JCS([prefix, cutoverId, sourceKey])))`. Thus two episodes naming one legacy
+season release commit one work record, two work references and at most one adoption operation. The legacy identity
+is used only inside the uncommitted conversion calculation and server execution handoff; it is not stored in the
+neutral graph or exposed by the post-cutover client contract. Completed, cancelled and wanted rows need no live
+work reference.
+
+Allocation is Hearth-owned: clients and conversion inputs never supply output ids (the expected vector output
+asserts them). Re-running before commit yields the same entire graph, and after commit returns the stored receipts.
+Requests, references, jobs, works, work references, adoption records, receipts and the `active` marker are one
+commit, so the new scheduler cannot observe a job before its shared-work ownership exists.
 
 Each migration receipt names the source row and snapshot revision, its neutral classification and the exact
-request/reference/job/adoption ids (nullable when no adoption exists). Conversion preserves targets, request
-grouping, original `queuedAt` (or the tombstone stamp), cancellation and completed history. It
+request/reference/job/work/work-reference/adoption ids (nullable when no live work or adoption exists). Conversion
+preserves targets, the exact requested episode set, original `queuedAt` (or the tombstone stamp), cancellation and
+completed history. It
 deliberately discards the distributed lease and its clocks, release identity and ticket, temporary URLs and proxy
 headers, tried/candidate/ranking data, retries/backoff, race entries and stage, reannounce flags, provider polling
 answers, progress/rate/ETA/seeds/peers, and local scheduler clocks. These are execution mechanics, not user intent.
 Proxy headers and live probe figures were never library-v4 row values; conversion does not invent them when they are
 absent. The vectors' discarded stored-field list contains only values actually present in its exact legacy rows.
 
-An in-progress conversion job gets a durable adoption operation with state `pending`, `in_flight` or `consumed`.
+An in-progress conversion work record gets one durable adoption operation with state `pending`, `in_flight` or `consumed`.
 Before its only logical recheck-or-restart, Hearth stores `in_flight` and a stable operation id. A lost response or
-restart repeats/reconciles that operation id and the same job. Once the result is known it atomically stores
+restart repeats/reconciles that operation id and the same work. Once the result is known it atomically stores
 `consumed` and the response; repeating adoption returns that stored response without another provider operation.
 It never grants another adoption operation. Ordinary later user retry follows §3 and is not a second cutover
 adoption. A crash before the conversion commit leaves `conversion.state=pending` and rolls forward from the same
@@ -278,7 +302,8 @@ snapshot/cutover; a crash after it observes the committed marker and receipts an
 
 `../vectors/hearth-jobs-v1.json` is executable evidence for the record shapes and actions, whole-request and
 per-reference cancellation, per-episode season start/retry/cancel idempotency, lost responses and restarts, exact
-library-v4 queued/wanted/season/completed/cancelled rows, deterministic allocation and migration receipts,
-discarded execution fields, explicit fence acknowledgement/replay, old-client and stale-Web gates, legacy
-`/wanted` refusal, repeated adoption response, and request/playback/work last-owner cancellation. Validate it with
+library-v4 queued/wanted/completed/cancelled rows, conservative direct-episode conversion, explicit-season
+expansion, deterministic shared-work allocation and migration receipts, discarded execution fields, explicit fence
+acknowledgement/replay, old-client and stale-Web gates, legacy `/wanted` refusal, repeated one-work adoption
+response, and request/playback/work last-owner cancellation. Validate it with
 `python3 tools/validate_hearth_jobs.py`.

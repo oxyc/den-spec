@@ -98,6 +98,24 @@ def validate_job(job):
                 fail()
 
 
+def validate_work(work):
+    if not isinstance(work, dict) or set(work) != {"workId", "state"}:
+        fail()
+    if not opaque(work["workId"]) or work["state"] not in {"queued", "active", "cancelled"}:
+        fail()
+
+
+def validate_work_reference(reference):
+    if not isinstance(reference, dict) or set(reference) != {
+        "workReferenceId", "workId", "jobId", "status"
+    }:
+        fail()
+    if not all(opaque(reference[key]) for key in ("workReferenceId", "workId", "jobId")):
+        fail()
+    if reference["status"] not in {"active", "released"}:
+        fail()
+
+
 def validate_store(store):
     if set(store) != {"requests", "references", "jobs"}:
         fail()
@@ -303,6 +321,38 @@ class CommandStore:
             },
         }
 
+    def append_episode(self, event):
+        if set(event) != {"requestId", "referenceId", "jobId", "target", "state", "at"}:
+            fail()
+        request = self.requests.get(event["requestId"])
+        if not request or request["kind"] != "season" or request["status"] != "active":
+            fail("request_not_season")
+        validate_target(event["target"], "episode")
+        if event["state"] not in {"queued", "wanted"} or not timestamp(event["at"]):
+            fail()
+        for reference in self.references.values():
+            if reference["requestId"] != request["requestId"]:
+                continue
+            job = self.jobs[reference["jobId"]]
+            if job["target"] == event["target"]:
+                return {"referenceId": reference["referenceId"], "jobId": job["jobId"]}
+        self.references[event["referenceId"]] = {
+            "referenceId": event["referenceId"],
+            "requestId": request["requestId"],
+            "jobId": event["jobId"],
+            "status": "active",
+        }
+        self.jobs[event["jobId"]] = {
+            "jobId": event["jobId"],
+            "target": copy.deepcopy(event["target"]),
+            "state": event["state"],
+            "attempt": 1,
+            "actions": ["cancel"],
+            "createdAt": event["at"],
+            "updatedAt": event["at"],
+        }
+        return {"referenceId": event["referenceId"], "jobId": event["jobId"]}
+
 
 def deterministic_id(prefix, cutover_id, source_key):
     digest = hashlib.sha256(canonical([prefix, cutover_id, source_key]).encode()).hexdigest()[:16]
@@ -356,13 +406,20 @@ def legacy_meaning(row, observations):
     media_type, media_id, season, episode = parts[1:]
     if media_type == "movie":
         target = {"kind": "film", "ref": f"legacy-content:movie:{media_id}"}
-        request_key = f"direct:{row['name']}"
-        request_target = target
     else:
         target = {"kind": "episode", "ref": f"legacy-content:{coordinate}"}
-        request_key = f"season:{media_type}:{media_id}:{season}"
-        request_target = {"kind": "season", "ref": f"legacy-content:{media_type}:{media_id}:{season}"}
+    request_key = f"direct:{row['name']}"
+    request_target = target
     release = stamped_value(values, "release")
+    release_identity = None
+    if release is not None:
+        try:
+            parsed_release = json.loads(release)
+        except (TypeError, json.JSONDecodeError):
+            fail("invalid_legacy_row")
+        if not isinstance(parsed_release, dict) or not opaque(parsed_release.get("identity")):
+            fail("invalid_legacy_row")
+        release_identity = parsed_release["identity"]
     exhausted = stamped_value(values, "exhausted") is True
     announced = stamped_value(values, "announced") is True
     queued_at = stamped_value(values, "queuedAt")
@@ -390,6 +447,7 @@ def legacy_meaning(row, observations):
         "target": target,
         "state": state,
         "requestedAt": requested_at,
+        "releaseIdentity": release_identity,
     }
 
 
@@ -413,18 +471,46 @@ def convert(conversion):
         ):
             fail("invalid_probe_receipt")
         observations[receipt["rowName"]] = receipt
+    items = []
     groups = {}
+    work_groups = {}
     jobs = []
     references = []
+    works = []
+    work_references = []
     adoptions = []
     receipts = []
     cutover_id = marker["cutoverId"]
     for row in conversion["legacyRows"]:
         meaning = legacy_meaning(row, observations)
+        meaning["sourceName"] = row["name"]
+        items.append(meaning)
         groups.setdefault(meaning["requestKey"], []).append(meaning)
+        if meaning["state"] in {"queued", "active"}:
+            if meaning["releaseIdentity"] is None:
+                fail("active_legacy_work_missing_release")
+            work_key = f"release:{meaning['releaseIdentity']}"
+            meaning["workKey"] = work_key
+            work_groups.setdefault(work_key, []).append(meaning)
+    adoption_by_work = {}
+    for work_key, members in work_groups.items():
+        work_id = deterministic_id("work", cutover_id, work_key)
+        state = "active" if any(item["state"] == "active" for item in members) else "queued"
+        works.append({"workId": work_id, "state": state})
+        if state == "active":
+            adoption_id = deterministic_id("adopt", cutover_id, work_key)
+            adoption_by_work[work_id] = adoption_id
+            adoptions.append({
+                "adoptionId": adoption_id,
+                "workId": work_id,
+                "state": "pending",
+                "operationId": deterministic_id("op", cutover_id, work_key),
+            })
+    for meaning in items:
+        row_name = meaning["sourceName"]
         request_id = deterministic_id("req", cutover_id, meaning["requestKey"])
-        job_id = deterministic_id("job", cutover_id, row["name"])
-        reference_id = deterministic_id("ref", cutover_id, row["name"])
+        job_id = deterministic_id("job", cutover_id, row_name)
+        reference_id = deterministic_id("ref", cutover_id, row_name)
         state = meaning["state"]
         references.append({
             "referenceId": reference_id,
@@ -441,22 +527,28 @@ def convert(conversion):
             "createdAt": meaning["requestedAt"],
             "updatedAt": conversion["activatedAt"],
         })
+        work_id = None
+        work_reference_id = None
         adoption_id = None
-        if state == "active":
-            adoption_id = deterministic_id("adopt", cutover_id, row["name"])
-            adoptions.append({
-                "adoptionId": adoption_id,
+        if "workKey" in meaning:
+            work_id = deterministic_id("work", cutover_id, meaning["workKey"])
+            work_reference_id = deterministic_id("wref", cutover_id, row_name)
+            work_references.append({
+                "workReferenceId": work_reference_id,
+                "workId": work_id,
                 "jobId": job_id,
-                "state": "pending",
-                "operationId": deterministic_id("op", cutover_id, row["name"]),
+                "status": "active",
             })
+            adoption_id = adoption_by_work.get(work_id)
         receipts.append({
-            "sourceName": row["name"],
+            "sourceName": row_name,
             "sourceRevision": conversion["legacySnapshotRevision"],
             "classification": state,
             "requestId": request_id,
             "referenceId": reference_id,
             "jobId": job_id,
+            "workId": work_id,
+            "workReferenceId": work_reference_id,
             "adoptionId": adoption_id,
         })
     requests = []
@@ -490,6 +582,8 @@ def convert(conversion):
         "requests": requests,
         "references": references,
         "jobs": jobs,
+        "works": works,
+        "workReferences": work_references,
         "adoptions": adoptions,
         "migrationReceipts": receipts,
     }
@@ -518,6 +612,33 @@ def adoption_recovery(vector, replacement_operation_id=None):
         if replacement_operation_id is None and adoption != step["expected"]:
             fail()
     return adoption
+
+
+def migration_shared_work_results(vector, conversion):
+    references = {
+        reference["jobId"]: copy.deepcopy(reference)
+        for reference in conversion["workReferences"]
+    }
+    receipts = {receipt["sourceName"]: receipt for receipt in conversion["migrationReceipts"]}
+    works = {work["workId"]: copy.deepcopy(work) for work in conversion["works"]}
+    results = []
+    for cancellation in vector["cancellations"]:
+        receipt = receipts[cancellation["sourceName"]]
+        reference = references[receipt["jobId"]]
+        reference["status"] = "released"
+        active = sorted(
+            item["workReferenceId"] for item in references.values()
+            if item["workId"] == reference["workId"] and item["status"] == "active"
+        )
+        cancel = not active
+        if cancel:
+            works[reference["workId"]]["state"] = "cancelled"
+        results.append({
+            "releasedWorkReference": reference["workReferenceId"],
+            "cancelProviderWork": cancel,
+            "remainingActiveWorkReferences": active,
+        })
+    return results
 
 
 def shared_work_results(vector):
@@ -602,6 +723,7 @@ def conversion_recovery_results(vector, conversion):
             "durableState": "committed" if durable else "pending",
             "receiptHash": None if visible is None else visible["marker"]["conversion"]["receiptHash"],
             "requestIds": [] if visible is None else [item["requestId"] for item in visible["requests"]],
+            "workIds": [] if visible is None else [item["workId"] for item in visible["works"]],
             "allocatedThisStep": allocated,
         })
     return results
@@ -702,10 +824,28 @@ def main():
     assert converted == conversion["expected"]
     assert convert(conversion) == converted
     validate_store({key: converted[key] for key in ("requests", "references", "jobs")})
+    for work in converted["works"]:
+        validate_work(work)
+    for reference in converted["workReferences"]:
+        validate_work_reference(reference)
+    work_ids = {work["workId"] for work in converted["works"]}
+    job_ids = {job["jobId"] for job in converted["jobs"]}
+    assert len(work_ids) == len(converted["works"])
+    assert len({reference["workReferenceId"] for reference in converted["workReferences"]}) == len(
+        converted["workReferences"]
+    )
+    assert all(
+        reference["workId"] in work_ids and reference["jobId"] in job_ids
+        for reference in converted["workReferences"]
+    )
     assert {item["state"] for item in converted["jobs"]} >= {
         "queued", "wanted", "active", "completed", "cancelled"
     }
-    assert any(request["kind"] == "season" for request in converted["requests"])
+    legacy_episode_requests = [
+        request for request in converted["requests"]
+        if request["target"]["ref"].startswith("legacy-content:tv:")
+    ]
+    assert legacy_episode_requests and all(request["kind"] == "episode" for request in legacy_episode_requests)
     forbidden = {
         "lease", "identity", "url", "proxyHeaders", "tried", "candidates", "retries",
         "race", "reannounced", "providerPoll", "progress", "rate", "eta", "seeds", "peers"
@@ -714,6 +854,8 @@ def main():
         "requests": converted["requests"],
         "references": converted["references"],
         "jobs": converted["jobs"],
+        "works": converted["works"],
+        "workReferences": converted["workReferences"],
         "adoptions": converted["adoptions"],
     }
     assert not forbidden & set(walk_keys(execution_state))
@@ -768,6 +910,48 @@ def main():
     assert len({request["requestId"] for request in shared["requests"]}) == 1
     assert len({request["jobId"] for request in shared["requests"]}) == len(shared["requests"])
 
+    migrated_shared = vectors["migrationSharedReleaseCancellation"]
+    migrated_receipts = {
+        receipt["sourceName"]: receipt for receipt in converted["migrationReceipts"]
+    }
+    shared_receipts = [migrated_receipts[name] for name in migrated_shared["sourceNames"]]
+    assert len({receipt["workId"] for receipt in shared_receipts}) == 1
+    assert len({receipt["workReferenceId"] for receipt in shared_receipts}) == 2
+    assert len({receipt["adoptionId"] for receipt in shared_receipts}) == 1
+    assert migration_shared_work_results(migrated_shared, converted) == [
+        cancellation["expected"] for cancellation in migrated_shared["cancellations"]
+    ]
+
+    expansion = vectors["seasonExpansion"]
+    season_case = next(case for case in vectors["commandCases"] if case["name"] == expansion["commandCase"])
+    season_store = CommandStore(season_case["initial"], season_case["allocations"], vectors["cutoverId"])
+    season_store.execute(season_case["steps"][0]["command"])
+    assert season_store.append_episode(expansion["event"]) == expansion["expected"]
+    assert season_store.append_episode(expansion["event"]) == expansion["expected"]
+    assert list(season_store.references) == expansion["finalReferenceIds"]
+    converted_store = CommandStore(
+        {key: converted[key] for key in ("requests", "references", "jobs")}, {}, vectors["cutoverId"]
+    )
+    direct_vector = vectors["directEpisodeConversion"]
+    direct_receipt = migrated_receipts[direct_vector["sourceName"]]
+    direct_request = next(
+        request for request in converted["requests"]
+        if request["requestId"] == direct_receipt["requestId"]
+    )
+    assert direct_request["kind"] == direct_vector["expectedKind"]
+    assert sum(
+        reference["requestId"] == direct_request["requestId"]
+        for reference in converted["references"]
+    ) == direct_vector["expectedReferenceCount"]
+    rejected = copy.deepcopy(expansion["event"])
+    rejected["requestId"] = direct_request["requestId"]
+    try:
+        converted_store.append_episode(rejected)
+    except ValueError as error:
+        assert str(error) == direct_vector["appendError"]
+    else:
+        raise AssertionError("a converted direct episode accepted season expansion")
+
     ownership = vectors["playbackOwnershipCancellation"]
     assert ownership_results(ownership) == [event["expected"] for event in ownership["events"]]
 
@@ -777,7 +961,8 @@ def main():
     print(
         "hearth-jobs-v1: "
         f"{len(vectors['recordCases'])} states, {len(vectors['commandCases'])} command cases, "
-        f"{len(converted['jobs'])} converted jobs, {len(vectors['compatibility'])} cutover gates, "
+        f"{len(converted['jobs'])} converted jobs, {len(converted['works'])} converted work operations, "
+        f"{len(vectors['compatibility'])} cutover gates, "
         f"{len(ownership['events'])} ownership transitions"
     )
     return 0

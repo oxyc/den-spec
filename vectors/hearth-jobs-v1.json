@@ -279,12 +279,20 @@
         "values":{"removed":{"value":{"bool":true},"at":[1796120000000,0,"device-b"]}}
       },
       {
+        "kind":"set","schema":2,"name":"download:movie:553:-1:-1",
+        "values":{
+          "release":{"value":{"string":"{\"cached\":true,\"identity\":\"hash-done\",\"label\":\"Film Done\",\"url\":\"/scout/p/done\"}"},"at":[1796125000000,0,"device-a"]},
+          "title":{"value":{"string":"{\"mediaId\":553,\"mediaType\":\"movie\",\"title\":\"Film Done\"}"},"at":[1796125000000,0,"device-a"]},
+          "queuedAt":{"value":{"int":1796125000000},"at":[1796125000000,0,"device-a"]},
+          "announced":{"value":{"bool":true},"at":[1796125300000,0,"device-a"]}
+        }
+      },
+      {
         "kind":"set","schema":2,"name":"download:tv:1399:2:1",
         "values":{
           "release":{"value":{"string":"{\"cached\":false,\"identity\":\"season-pack\",\"label\":\"Season pack\",\"url\":\"/scout/p/s1\"}"},"at":[1796130000000,0,"device-a"]},
           "title":{"value":{"string":"{\"episode\":1,\"mediaId\":1399,\"mediaType\":\"tv\",\"season\":2,\"title\":\"Rebecka Martinsson\"}"},"at":[1796130000000,0,"device-a"]},
-          "queuedAt":{"value":{"int":1796130000000},"at":[1796130000000,0,"device-a"]},
-          "announced":{"value":{"bool":true},"at":[1796130300000,0,"device-a"]}
+          "queuedAt":{"value":{"int":1796130000000},"at":[1796130000000,0,"device-a"]}
         }
       },
       {
@@ -308,43 +316,61 @@
     ],
     "probeReceipts": [
       {"rowName":"download:movie:551:-1:-1","operationId":"probe_551","observedAt":1796200960000,"answer":{"kind":"preparing"}},
+      {"rowName":"download:tv:1399:2:1","operationId":"probe_1399_2_1","observedAt":1796200965000,"answer":{"kind":"preparing"}},
       {"rowName":"download:tv:1399:2:3","operationId":"probe_1399_2_3","observedAt":1796200970000,"answer":{"kind":"preparing"}}
     ],
     "expected": {
-      "marker":{"cutoverId":"cut_7Qm2","phase":"active","minimumClientGeneration":1,"legacySnapshotRevision":"legacy_rev_42","fences":{"edge":{"state":"acknowledged","at":1796200900000},"legacyScheduler":{"state":"acknowledged","at":1796200950000}},"conversion":{"state":"committed","receiptHash":"eeb4a7112ffb3a10f741e03940d53fb317b2df13c14d836544be04b0cd49fd9c"},"activatedAt":1796201000000},
+      "marker":{"cutoverId":"cut_7Qm2","phase":"active","minimumClientGeneration":1,"legacySnapshotRevision":"legacy_rev_42","fences":{"edge":{"state":"acknowledged","at":1796200900000},"legacyScheduler":{"state":"acknowledged","at":1796200950000}},"conversion":{"state":"committed","receiptHash":"5ee983c683a53f86920f6c51f5e9e19b7f974189ec66866c566ace114685d116"},"activatedAt":1796201000000},
       "requests":[
         {"requestId":"req_6db8c19e738b4dd9","kind":"film","target":{"kind":"film","ref":"legacy-content:movie:550"},"status":"active","requestedAt":1796100000000},
         {"requestId":"req_4a1458571f3e739f","kind":"film","target":{"kind":"film","ref":"legacy-content:movie:551"},"status":"active","requestedAt":1796110000000},
         {"requestId":"req_1f282866a8791871","kind":"film","target":{"kind":"film","ref":"legacy-content:movie:552"},"status":"cancelled","requestedAt":1796120000000},
-        {"requestId":"req_decd760d665d7ee4","kind":"season","target":{"kind":"season","ref":"legacy-content:tv:1399:2"},"status":"active","requestedAt":1796130000000}
+        {"requestId":"req_289d9419ab595299","kind":"film","target":{"kind":"film","ref":"legacy-content:movie:553"},"status":"completed","requestedAt":1796125000000},
+        {"requestId":"req_799673cd38eba38a","kind":"episode","target":{"kind":"episode","ref":"legacy-content:tv:1399:2:1"},"status":"active","requestedAt":1796130000000},
+        {"requestId":"req_acb06e98a17e792e","kind":"episode","target":{"kind":"episode","ref":"legacy-content:tv:1399:2:2"},"status":"active","requestedAt":1796130000000},
+        {"requestId":"req_0bacf35874247f60","kind":"episode","target":{"kind":"episode","ref":"legacy-content:tv:1399:2:3"},"status":"active","requestedAt":1796130000000}
       ],
       "references":[
         {"referenceId":"ref_4c129faded43f574","requestId":"req_6db8c19e738b4dd9","jobId":"job_bbefd29044500c2e","status":"active"},
         {"referenceId":"ref_59e6cc62938fd965","requestId":"req_4a1458571f3e739f","jobId":"job_41b25485168b38c6","status":"active"},
         {"referenceId":"ref_73658af14c62f1a9","requestId":"req_1f282866a8791871","jobId":"job_c8e488feb47ce979","status":"cancelled"},
-        {"referenceId":"ref_b2cb7cb1b082d965","requestId":"req_decd760d665d7ee4","jobId":"job_3acc45b467e3c89c","status":"completed"},
-        {"referenceId":"ref_3cabee481b53ace7","requestId":"req_decd760d665d7ee4","jobId":"job_8b78628ae7aa33f6","status":"active"},
-        {"referenceId":"ref_0f45dca18ccddf43","requestId":"req_decd760d665d7ee4","jobId":"job_8d260b0dc024ce78","status":"active"}
+        {"referenceId":"ref_f7dfc1761a96ea9b","requestId":"req_289d9419ab595299","jobId":"job_99df3c6ffd1323c8","status":"completed"},
+        {"referenceId":"ref_b2cb7cb1b082d965","requestId":"req_799673cd38eba38a","jobId":"job_3acc45b467e3c89c","status":"active"},
+        {"referenceId":"ref_3cabee481b53ace7","requestId":"req_acb06e98a17e792e","jobId":"job_8b78628ae7aa33f6","status":"active"},
+        {"referenceId":"ref_0f45dca18ccddf43","requestId":"req_0bacf35874247f60","jobId":"job_8d260b0dc024ce78","status":"active"}
       ],
       "jobs":[
         {"jobId":"job_bbefd29044500c2e","target":{"kind":"film","ref":"legacy-content:movie:550"},"state":"queued","attempt":1,"actions":["cancel"],"createdAt":1796100000000,"updatedAt":1796201000000},
         {"jobId":"job_41b25485168b38c6","target":{"kind":"film","ref":"legacy-content:movie:551"},"state":"active","attempt":1,"actions":["cancel"],"createdAt":1796110000000,"updatedAt":1796201000000},
         {"jobId":"job_c8e488feb47ce979","target":{"kind":"film","ref":"legacy-content:movie:552"},"state":"cancelled","attempt":1,"actions":[],"createdAt":1796120000000,"updatedAt":1796201000000},
-        {"jobId":"job_3acc45b467e3c89c","target":{"kind":"episode","ref":"legacy-content:tv:1399:2:1"},"state":"completed","attempt":1,"actions":[],"createdAt":1796130000000,"updatedAt":1796201000000},
+        {"jobId":"job_99df3c6ffd1323c8","target":{"kind":"film","ref":"legacy-content:movie:553"},"state":"completed","attempt":1,"actions":[],"createdAt":1796125000000,"updatedAt":1796201000000},
+        {"jobId":"job_3acc45b467e3c89c","target":{"kind":"episode","ref":"legacy-content:tv:1399:2:1"},"state":"active","attempt":1,"actions":["cancel"],"createdAt":1796130000000,"updatedAt":1796201000000},
         {"jobId":"job_8b78628ae7aa33f6","target":{"kind":"episode","ref":"legacy-content:tv:1399:2:2"},"state":"wanted","attempt":1,"actions":["cancel"],"createdAt":1796130000000,"updatedAt":1796201000000},
         {"jobId":"job_8d260b0dc024ce78","target":{"kind":"episode","ref":"legacy-content:tv:1399:2:3"},"state":"active","attempt":1,"actions":["cancel"],"createdAt":1796130000000,"updatedAt":1796201000000}
       ],
+      "works":[
+        {"workId":"work_128770704d3daecc","state":"queued"},
+        {"workId":"work_41ee3a132cf7d8cf","state":"active"},
+        {"workId":"work_a20c771e93248754","state":"active"}
+      ],
+      "workReferences":[
+        {"workReferenceId":"wref_5d26eadb4b304960","workId":"work_128770704d3daecc","jobId":"job_bbefd29044500c2e","status":"active"},
+        {"workReferenceId":"wref_e865ec3b0dfd2288","workId":"work_41ee3a132cf7d8cf","jobId":"job_41b25485168b38c6","status":"active"},
+        {"workReferenceId":"wref_7dcf3d58c03dd7ad","workId":"work_a20c771e93248754","jobId":"job_3acc45b467e3c89c","status":"active"},
+        {"workReferenceId":"wref_d9cfd0de97cee1cc","workId":"work_a20c771e93248754","jobId":"job_8d260b0dc024ce78","status":"active"}
+      ],
       "adoptions":[
-        {"adoptionId":"adopt_41b2d6ef18a7f6ad","jobId":"job_41b25485168b38c6","state":"pending","operationId":"op_e183ce2ce06d448e"},
-        {"adoptionId":"adopt_3c171191cdc8f5ed","jobId":"job_8d260b0dc024ce78","state":"pending","operationId":"op_2abe1c695464be57"}
+        {"adoptionId":"adopt_38cd1ff1f750d4d9","workId":"work_41ee3a132cf7d8cf","state":"pending","operationId":"op_00eb27fd59bc7308"},
+        {"adoptionId":"adopt_bf4039183d87974b","workId":"work_a20c771e93248754","state":"pending","operationId":"op_00e2e7f827aeccd2"}
       ],
       "migrationReceipts":[
-        {"sourceName":"download:movie:550:-1:-1","sourceRevision":"legacy_rev_42","classification":"queued","requestId":"req_6db8c19e738b4dd9","referenceId":"ref_4c129faded43f574","jobId":"job_bbefd29044500c2e","adoptionId":null},
-        {"sourceName":"download:movie:551:-1:-1","sourceRevision":"legacy_rev_42","classification":"active","requestId":"req_4a1458571f3e739f","referenceId":"ref_59e6cc62938fd965","jobId":"job_41b25485168b38c6","adoptionId":"adopt_41b2d6ef18a7f6ad"},
-        {"sourceName":"download:movie:552:-1:-1","sourceRevision":"legacy_rev_42","classification":"cancelled","requestId":"req_1f282866a8791871","referenceId":"ref_73658af14c62f1a9","jobId":"job_c8e488feb47ce979","adoptionId":null},
-        {"sourceName":"download:tv:1399:2:1","sourceRevision":"legacy_rev_42","classification":"completed","requestId":"req_decd760d665d7ee4","referenceId":"ref_b2cb7cb1b082d965","jobId":"job_3acc45b467e3c89c","adoptionId":null},
-        {"sourceName":"download:tv:1399:2:2","sourceRevision":"legacy_rev_42","classification":"wanted","requestId":"req_decd760d665d7ee4","referenceId":"ref_3cabee481b53ace7","jobId":"job_8b78628ae7aa33f6","adoptionId":null},
-        {"sourceName":"download:tv:1399:2:3","sourceRevision":"legacy_rev_42","classification":"active","requestId":"req_decd760d665d7ee4","referenceId":"ref_0f45dca18ccddf43","jobId":"job_8d260b0dc024ce78","adoptionId":"adopt_3c171191cdc8f5ed"}
+        {"sourceName":"download:movie:550:-1:-1","sourceRevision":"legacy_rev_42","classification":"queued","requestId":"req_6db8c19e738b4dd9","referenceId":"ref_4c129faded43f574","jobId":"job_bbefd29044500c2e","workId":"work_128770704d3daecc","workReferenceId":"wref_5d26eadb4b304960","adoptionId":null},
+        {"sourceName":"download:movie:551:-1:-1","sourceRevision":"legacy_rev_42","classification":"active","requestId":"req_4a1458571f3e739f","referenceId":"ref_59e6cc62938fd965","jobId":"job_41b25485168b38c6","workId":"work_41ee3a132cf7d8cf","workReferenceId":"wref_e865ec3b0dfd2288","adoptionId":"adopt_38cd1ff1f750d4d9"},
+        {"sourceName":"download:movie:552:-1:-1","sourceRevision":"legacy_rev_42","classification":"cancelled","requestId":"req_1f282866a8791871","referenceId":"ref_73658af14c62f1a9","jobId":"job_c8e488feb47ce979","workId":null,"workReferenceId":null,"adoptionId":null},
+        {"sourceName":"download:movie:553:-1:-1","sourceRevision":"legacy_rev_42","classification":"completed","requestId":"req_289d9419ab595299","referenceId":"ref_f7dfc1761a96ea9b","jobId":"job_99df3c6ffd1323c8","workId":null,"workReferenceId":null,"adoptionId":null},
+        {"sourceName":"download:tv:1399:2:1","sourceRevision":"legacy_rev_42","classification":"active","requestId":"req_799673cd38eba38a","referenceId":"ref_b2cb7cb1b082d965","jobId":"job_3acc45b467e3c89c","workId":"work_a20c771e93248754","workReferenceId":"wref_7dcf3d58c03dd7ad","adoptionId":"adopt_bf4039183d87974b"},
+        {"sourceName":"download:tv:1399:2:2","sourceRevision":"legacy_rev_42","classification":"wanted","requestId":"req_acb06e98a17e792e","referenceId":"ref_3cabee481b53ace7","jobId":"job_8b78628ae7aa33f6","workId":null,"workReferenceId":null,"adoptionId":null},
+        {"sourceName":"download:tv:1399:2:3","sourceRevision":"legacy_rev_42","classification":"active","requestId":"req_0bacf35874247f60","referenceId":"ref_0f45dca18ccddf43","jobId":"job_8d260b0dc024ce78","workId":"work_a20c771e93248754","workReferenceId":"wref_d9cfd0de97cee1cc","adoptionId":"adopt_bf4039183d87974b"}
       ]
     },
     "discardedStoredFields":["lease","release.identity","release.url","tried","candidates","retries","race","reannounced","progress"],
@@ -352,22 +378,22 @@
   },
   "conversionRecovery": {
     "steps":[
-      {"event":"attempt_conversion","expected":{"durableState":"pending","receiptHash":"eeb4a7112ffb3a10f741e03940d53fb317b2df13c14d836544be04b0cd49fd9c","requestIds":["req_6db8c19e738b4dd9","req_4a1458571f3e739f","req_1f282866a8791871","req_decd760d665d7ee4"],"allocatedThisStep":true}},
-      {"event":"crash_before_commit","expected":{"durableState":"pending","receiptHash":null,"requestIds":[],"allocatedThisStep":false}},
-      {"event":"restart_and_roll_forward","expected":{"durableState":"pending","receiptHash":"eeb4a7112ffb3a10f741e03940d53fb317b2df13c14d836544be04b0cd49fd9c","requestIds":["req_6db8c19e738b4dd9","req_4a1458571f3e739f","req_1f282866a8791871","req_decd760d665d7ee4"],"allocatedThisStep":true}},
-      {"event":"commit","expected":{"durableState":"committed","receiptHash":"eeb4a7112ffb3a10f741e03940d53fb317b2df13c14d836544be04b0cd49fd9c","requestIds":["req_6db8c19e738b4dd9","req_4a1458571f3e739f","req_1f282866a8791871","req_decd760d665d7ee4"],"allocatedThisStep":false}},
-      {"event":"restart_after_commit","expected":{"durableState":"committed","receiptHash":"eeb4a7112ffb3a10f741e03940d53fb317b2df13c14d836544be04b0cd49fd9c","requestIds":["req_6db8c19e738b4dd9","req_4a1458571f3e739f","req_1f282866a8791871","req_decd760d665d7ee4"],"allocatedThisStep":false}},
-      {"event":"repeat_conversion","expected":{"durableState":"committed","receiptHash":"eeb4a7112ffb3a10f741e03940d53fb317b2df13c14d836544be04b0cd49fd9c","requestIds":["req_6db8c19e738b4dd9","req_4a1458571f3e739f","req_1f282866a8791871","req_decd760d665d7ee4"],"allocatedThisStep":false}}
+      {"event":"attempt_conversion","expected":{"durableState":"pending","receiptHash":"5ee983c683a53f86920f6c51f5e9e19b7f974189ec66866c566ace114685d116","requestIds":["req_6db8c19e738b4dd9","req_4a1458571f3e739f","req_1f282866a8791871","req_289d9419ab595299","req_799673cd38eba38a","req_acb06e98a17e792e","req_0bacf35874247f60"],"workIds":["work_128770704d3daecc","work_41ee3a132cf7d8cf","work_a20c771e93248754"],"allocatedThisStep":true}},
+      {"event":"crash_before_commit","expected":{"durableState":"pending","receiptHash":null,"requestIds":[],"workIds":[],"allocatedThisStep":false}},
+      {"event":"restart_and_roll_forward","expected":{"durableState":"pending","receiptHash":"5ee983c683a53f86920f6c51f5e9e19b7f974189ec66866c566ace114685d116","requestIds":["req_6db8c19e738b4dd9","req_4a1458571f3e739f","req_1f282866a8791871","req_289d9419ab595299","req_799673cd38eba38a","req_acb06e98a17e792e","req_0bacf35874247f60"],"workIds":["work_128770704d3daecc","work_41ee3a132cf7d8cf","work_a20c771e93248754"],"allocatedThisStep":true}},
+      {"event":"commit","expected":{"durableState":"committed","receiptHash":"5ee983c683a53f86920f6c51f5e9e19b7f974189ec66866c566ace114685d116","requestIds":["req_6db8c19e738b4dd9","req_4a1458571f3e739f","req_1f282866a8791871","req_289d9419ab595299","req_799673cd38eba38a","req_acb06e98a17e792e","req_0bacf35874247f60"],"workIds":["work_128770704d3daecc","work_41ee3a132cf7d8cf","work_a20c771e93248754"],"allocatedThisStep":false}},
+      {"event":"restart_after_commit","expected":{"durableState":"committed","receiptHash":"5ee983c683a53f86920f6c51f5e9e19b7f974189ec66866c566ace114685d116","requestIds":["req_6db8c19e738b4dd9","req_4a1458571f3e739f","req_1f282866a8791871","req_289d9419ab595299","req_799673cd38eba38a","req_acb06e98a17e792e","req_0bacf35874247f60"],"workIds":["work_128770704d3daecc","work_41ee3a132cf7d8cf","work_a20c771e93248754"],"allocatedThisStep":false}},
+      {"event":"repeat_conversion","expected":{"durableState":"committed","receiptHash":"5ee983c683a53f86920f6c51f5e9e19b7f974189ec66866c566ace114685d116","requestIds":["req_6db8c19e738b4dd9","req_4a1458571f3e739f","req_1f282866a8791871","req_289d9419ab595299","req_799673cd38eba38a","req_acb06e98a17e792e","req_0bacf35874247f60"],"workIds":["work_128770704d3daecc","work_41ee3a132cf7d8cf","work_a20c771e93248754"],"allocatedThisStep":false}}
     ]
   },
   "adoptionRecovery": {
-    "initial":{"adoptionId":"adopt_41b2d6ef18a7f6ad","jobId":"job_41b25485168b38c6","state":"pending","operationId":"op_e183ce2ce06d448e"},
+    "initial":{"adoptionId":"adopt_bf4039183d87974b","workId":"work_a20c771e93248754","state":"pending","operationId":"op_00e2e7f827aeccd2"},
     "steps":[
-      {"event":"begin","expected":{"adoptionId":"adopt_41b2d6ef18a7f6ad","jobId":"job_41b25485168b38c6","state":"in_flight","operationId":"op_e183ce2ce06d448e"}},
-      {"event":"response_lost","expected":{"adoptionId":"adopt_41b2d6ef18a7f6ad","jobId":"job_41b25485168b38c6","state":"in_flight","operationId":"op_e183ce2ce06d448e"}},
-      {"event":"hearth_restart","expected":{"adoptionId":"adopt_41b2d6ef18a7f6ad","jobId":"job_41b25485168b38c6","state":"in_flight","operationId":"op_e183ce2ce06d448e"}},
-      {"event":"reconcile_same_operation","operationId":"op_e183ce2ce06d448e","response":{"decision":"adopted","providerOperationId":"provider-op-551"},"expected":{"adoptionId":"adopt_41b2d6ef18a7f6ad","jobId":"job_41b25485168b38c6","state":"consumed","operationId":"op_e183ce2ce06d448e","response":{"decision":"adopted","providerOperationId":"provider-op-551"}}},
-      {"event":"repeat_adoption","operationId":"op_e183ce2ce06d448e","expected":{"adoptionId":"adopt_41b2d6ef18a7f6ad","jobId":"job_41b25485168b38c6","state":"consumed","operationId":"op_e183ce2ce06d448e","response":{"decision":"adopted","providerOperationId":"provider-op-551"}}}
+      {"event":"begin","expected":{"adoptionId":"adopt_bf4039183d87974b","workId":"work_a20c771e93248754","state":"in_flight","operationId":"op_00e2e7f827aeccd2"}},
+      {"event":"response_lost","expected":{"adoptionId":"adopt_bf4039183d87974b","workId":"work_a20c771e93248754","state":"in_flight","operationId":"op_00e2e7f827aeccd2"}},
+      {"event":"hearth_restart","expected":{"adoptionId":"adopt_bf4039183d87974b","workId":"work_a20c771e93248754","state":"in_flight","operationId":"op_00e2e7f827aeccd2"}},
+      {"event":"reconcile_same_operation","operationId":"op_00e2e7f827aeccd2","response":{"decision":"adopted","providerOperationId":"provider-op-pack"},"expected":{"adoptionId":"adopt_bf4039183d87974b","workId":"work_a20c771e93248754","state":"consumed","operationId":"op_00e2e7f827aeccd2","response":{"decision":"adopted","providerOperationId":"provider-op-pack"}}},
+      {"event":"repeat_adoption","operationId":"op_00e2e7f827aeccd2","expected":{"adoptionId":"adopt_bf4039183d87974b","workId":"work_a20c771e93248754","state":"consumed","operationId":"op_00e2e7f827aeccd2","response":{"decision":"adopted","providerOperationId":"provider-op-pack"}}}
     ],
     "rejectedSecondOperationId":"op_second"
   },
@@ -408,6 +434,25 @@
       {"jobId":"job_episode_1","expected":{"releasedWorkReference":"wref_1","cancelProviderWork":false,"remainingActiveWorkReferences":["wref_2"]}},
       {"jobId":"job_episode_2","expected":{"releasedWorkReference":"wref_2","cancelProviderWork":true,"remainingActiveWorkReferences":[]}}
     ]
+  },
+  "migrationSharedReleaseCancellation": {
+    "sourceNames":["download:tv:1399:2:1","download:tv:1399:2:3"],
+    "cancellations":[
+      {"sourceName":"download:tv:1399:2:1","expected":{"releasedWorkReference":"wref_7dcf3d58c03dd7ad","cancelProviderWork":false,"remainingActiveWorkReferences":["wref_d9cfd0de97cee1cc"]}},
+      {"sourceName":"download:tv:1399:2:3","expected":{"releasedWorkReference":"wref_d9cfd0de97cee1cc","cancelProviderWork":true,"remainingActiveWorkReferences":[]}}
+    ]
+  },
+  "directEpisodeConversion": {
+    "sourceName":"download:tv:1399:2:2",
+    "expectedKind":"episode",
+    "expectedReferenceCount":1,
+    "appendError":"request_not_season"
+  },
+  "seasonExpansion": {
+    "commandCase":"a season start creates durable per-episode intent and replays once",
+    "event":{"requestId":"req_season","referenceId":"ref_season_4","jobId":"job_season_4","target":{"kind":"episode","ref":"content_S4E4"},"state":"wanted","at":1796201200000},
+    "expected":{"referenceId":"ref_season_4","jobId":"job_season_4"},
+    "finalReferenceIds":["ref_season_1","ref_season_2","ref_season_3","ref_season_4"]
   },
   "playbackOwnershipCancellation": {
     "initial": {
