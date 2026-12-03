@@ -40,10 +40,11 @@ class ActivityEventsVectorsTests(unittest.TestCase):
                                   self.vectors["contentLocator"])
         self.assertNotIn("videoId", result["extra"])
 
-    def test_library_only_consent_blocks_player_events(self):
-        case = next(row for row in self.vectors["queueCases"] if row["name"].startswith("disabled player"))
-        calls, _ = activity.replay(case)
-        self.assertEqual(calls, ["library-after-enable"])
+    def test_scope_specific_consent_blocks_opposite_events(self):
+        cases = [next(row for row in self.vectors["queueCases"] if row["name"].startswith(name))
+                 for name in ("disabled player", "disabled library")]
+        self.assertEqual([activity.replay(case)[0] for case in cases],
+                         [["library-after-enable"], ["player-after-enable"]])
 
     def test_scope_generation_changes_do_not_cross_invalidate(self):
         cases = [row for row in self.vectors["queueCases"] if "generation change" in row["name"]]
