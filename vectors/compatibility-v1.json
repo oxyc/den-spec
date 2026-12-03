@@ -31,6 +31,7 @@
     {"feature":"neutral content/video identity","status":"executable","evidence":["content-identity-v1"]},
     {"feature":"neutral playback controls","status":"executable","evidence":["playback-sessions-v1"]},
     {"feature":"neutral durable jobs","status":"executable","evidence":["hearth-jobs-v1"]},
+    {"feature":"neutral job target resolution and display","status":"executable","evidence":["hearth-jobs-v1"]},
     {"feature":"neutral activity delivery","status":"executable","evidence":["activity-events-v1"]}
   ]
 }

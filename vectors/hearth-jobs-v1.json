@@ -2,6 +2,65 @@
   "version": 1,
   "minimumClientGeneration": 1,
   "cutoverId": "cut_7Qm2",
+  "advertisement": {"denJobs":{"version":1,"targetResolution":1,"minimumClientGeneration":1,"cutoverId":"cut_7Qm2","phase":"active"}},
+  "targetJourney": {
+    "registrations": [
+      {
+        "authenticatedAuthority":"household:den-main",
+        "request":{"kind":"episode","content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"video":{"content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"id":"harbor:s1e2"}},
+        "target":{"kind":"episode","ref":"target_harbor_s1e2"},
+        "metadata":{"defaultLocale":"en-US","sources":[],"presentations":{"en-US":{"name":"Harbor Lights","videoTitle":"Still Water","season":1,"episode":2,"artwork":{"poster":"https://images.invalid/harbor.jpg"}},"es-UY":{"name":"Luces del puerto","videoTitle":"Agua quieta","season":1,"episode":2,"artwork":{"poster":"https://images.invalid/harbor-es.jpg"}}}}
+      },
+      {
+        "authenticatedAuthority":"household:den-main",
+        "request":{"kind":"season","content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"group":{"content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"id":"harbor:season:1"}},
+        "target":{"kind":"season","ref":"target_harbor_s1"},
+        "metadata":{"defaultLocale":"en-US","sources":[],"presentations":{"en-US":{"name":"Harbor Lights","season":1,"artwork":{"poster":"https://images.invalid/harbor.jpg"}}},"catalog":[
+          {"video":{"content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"id":"harbor:s1e1"},"available":true,"target":{"kind":"episode","ref":"target_harbor_s1e1"},"presentation":{"name":"Harbor Lights","videoTitle":"Pilot","season":1,"episode":1,"displayLocale":"en-US"}},
+          {"video":{"content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"id":"harbor:s1e2"},"available":false,"target":{"kind":"episode","ref":"target_harbor_s1e2"},"presentation":{"name":"Harbor Lights","videoTitle":"Still Water","season":1,"episode":2,"artwork":{"poster":"https://images.invalid/harbor.jpg"},"displayLocale":"en-US"}},
+          {"video":{"content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"id":"harbor:s1e3"},"available":false,"target":{"kind":"episode","ref":"target_harbor_s1e3"},"presentation":{"name":"Harbor Lights","videoTitle":"Low Tide","season":1,"episode":3,"displayLocale":"en-US"}}
+        ]}
+      }
+    ],
+    "calls": [
+      {"context":{"authenticatedAuthority":"household:den-main","displayLocale":"en-US"},"request":{"kind":"episode","content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"video":{"content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"id":"harbor:s1e2"}}},
+      {"context":{"authenticatedAuthority":"household:den-main","displayLocale":"es-UY"},"request":{"kind":"episode","content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"video":{"content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"id":"harbor:s1e2"}}},
+      {"context":{"authenticatedAuthority":"household:den-main","displayLocale":"en-US"},"request":{"kind":"episode","content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"video":{"content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"id":"harbor:s1e2"}}},
+      {"context":{"authenticatedAuthority":"household:den-main","displayLocale":"en-US"},"request":{"kind":"season","content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"group":{"content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"id":"harbor:season:1"}}},
+      {"context":{"authenticatedAuthority":"household:den-main","displayLocale":"en-US"},"request":{"kind":"season","content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"group":{"content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"id":"harbor:season:1"}}}
+    ],
+    "expectedResults": [
+      {"status":200,"body":{"target":{"kind":"episode","ref":"target_harbor_s1e2"},"descriptor":{"target":{"kind":"episode","ref":"target_harbor_s1e2"},"content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"video":{"content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"id":"harbor:s1e2"},"name":"Harbor Lights","videoTitle":"Still Water","season":1,"episode":2,"artwork":{"poster":"https://images.invalid/harbor.jpg"},"displayLocale":"en-US"}}},
+      {"status":200,"body":{"target":{"kind":"episode","ref":"target_harbor_s1e2"},"descriptor":{"target":{"kind":"episode","ref":"target_harbor_s1e2"},"content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"video":{"content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"id":"harbor:s1e2"},"name":"Luces del puerto","videoTitle":"Agua quieta","season":1,"episode":2,"artwork":{"poster":"https://images.invalid/harbor-es.jpg"},"displayLocale":"es-UY"}}},
+      {"status":200,"body":{"target":{"kind":"episode","ref":"target_harbor_s1e2"},"descriptor":{"target":{"kind":"episode","ref":"target_harbor_s1e2"},"content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"video":{"content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"id":"harbor:s1e2"},"name":"Harbor Lights","videoTitle":"Still Water","season":1,"episode":2,"artwork":{"poster":"https://images.invalid/harbor.jpg"},"displayLocale":"en-US"}}},
+      {"status":200,"body":{"target":{"kind":"season","ref":"target_harbor_s1"},"descriptor":{"target":{"kind":"season","ref":"target_harbor_s1"},"content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"group":{"content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"id":"harbor:season:1"},"name":"Harbor Lights","season":1,"artwork":{"poster":"https://images.invalid/harbor.jpg"},"displayLocale":"en-US"}}},
+      {"status":200,"body":{"target":{"kind":"season","ref":"target_harbor_s1"},"descriptor":{"target":{"kind":"season","ref":"target_harbor_s1"},"content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"group":{"content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"id":"harbor:season:1"},"name":"Harbor Lights","season":1,"artwork":{"poster":"https://images.invalid/harbor.jpg"},"displayLocale":"en-US"}}}
+    ],
+    "allocations": {
+      "cmd_journey_episode":{"requestId":"req_journey_episode","children":[{"referenceId":"ref_journey_episode","jobId":"job_journey_episode","target":{"kind":"episode","ref":"target_harbor_s1e2"},"state":"wanted"}]},
+      "cmd_journey_season":{"requestId":"req_journey_season","children":[{"referenceId":"ref_journey_s1e1","jobId":"job_journey_s1e1","target":{"kind":"episode","ref":"target_harbor_s1e1"},"state":"queued"},{"referenceId":"ref_journey_s1e2","jobId":"job_journey_s1e2","target":{"kind":"episode","ref":"target_harbor_s1e2"},"state":"wanted"},{"referenceId":"ref_journey_s1e3","jobId":"job_journey_s1e3","target":{"kind":"episode","ref":"target_harbor_s1e3"},"state":"wanted"}]}
+    },
+    "starts": [
+      {"name":"episode","command":{"commandId":"cmd_journey_episode","cutoverId":"cut_7Qm2","type":"start","arguments":{"kind":"episode","target":{"kind":"episode","ref":"target_harbor_s1e2"},"requestedAt":1796201000000}}},
+      {"name":"season","command":{"commandId":"cmd_journey_season","cutoverId":"cut_7Qm2","type":"start","arguments":{"kind":"season","target":{"kind":"season","ref":"target_harbor_s1"},"requestedAt":1796201100000}}},
+      {"name":"unregistered","command":{"commandId":"cmd_journey_unknown","cutoverId":"cut_7Qm2","type":"start","arguments":{"kind":"episode","target":{"kind":"episode","ref":"target_unknown"},"requestedAt":1796201200000}}}
+    ],
+    "readScopes":[
+      {"name":"list","kind":"list"},
+      {"name":"request","kind":"request","requestId":"req_journey_season"},
+      {"name":"job","kind":"job","jobId":"job_journey_s1e2"},
+      {"name":"command","kind":"command","start":"episode"}
+    ],
+    "expected":{
+      "targets":["target_harbor_s1e2","target_harbor_s1","target_harbor_s1e1","target_harbor_s1e3"],
+      "seasonCatalog":[{"video":{"content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"id":"harbor:s1e1"},"available":true},{"video":{"content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"id":"harbor:s1e2"},"available":false},{"video":{"content":{"namespace":"addon:11111111111111111111111111111111","type":"series","id":"harbor"},"id":"harbor:s1e3"},"available":false}],
+      "starts":{"episode":{"status":200,"result":{"requestId":"req_journey_episode","referenceIds":["ref_journey_episode"],"jobIds":["job_journey_episode"]}},"season":{"status":200,"result":{"requestId":"req_journey_season","referenceIds":["ref_journey_s1e1","ref_journey_s1e2","ref_journey_s1e3"],"jobIds":["job_journey_s1e1","job_journey_s1e2","job_journey_s1e3"]}},"unregistered":{"status":409,"error":"target_not_registered"}},
+      "createdJobIds":["job_journey_episode","job_journey_s1e1","job_journey_s1e2","job_journey_s1e3"],
+      "wantedJobIds":["job_journey_episode","job_journey_s1e2","job_journey_s1e3"],
+      "readScopes":["list","request","job","command"],
+      "readTargets":{"list":["target_harbor_s1e2","target_harbor_s1","target_harbor_s1e1","target_harbor_s1e3"],"request":["target_harbor_s1","target_harbor_s1e1","target_harbor_s1e2","target_harbor_s1e3"],"job":["target_harbor_s1","target_harbor_s1e2"],"command":["target_harbor_s1e2"]}
+    }
+  },
   "recordCases": [
     {"jobId":"job_queued","target":{"kind":"film","ref":"content_F1"},"state":"queued","attempt":1,"actions":["cancel"],"createdAt":1796200000000,"updatedAt":1796200000000},
     {"jobId":"job_wanted","target":{"kind":"episode","ref":"content_E3"},"state":"wanted","attempt":1,"actions":["cancel"],"createdAt":1796200000000,"updatedAt":1796200000000},
@@ -248,6 +307,9 @@
       "conversion":{"state":"pending"}
     },
     "legacySnapshotRevision": "legacy_rev_42",
+    "edgePresentation": [
+      {"sourceName":"download:tv:1399:2:1","sourceRevision":"legacy_rev_42","presentation":{"name":"Rebecka Martinsson","videoTitle":"Episode 1","season":2,"episode":1,"artwork":{"poster":"https://images.invalid/rebecka.jpg"},"displayLocale":"en-US"}}
+    ],
     "legacyLeaseRow": {
       "kind":"set","schema":2,"name":"download-lease",
       "values":{"lease":{"value":{"strings":["apple-tv","8"]},"at":[1796200800000,0,"device-a"]}}
@@ -347,6 +409,15 @@
         {"jobId":"job_3acc45b467e3c89c","target":{"kind":"episode","ref":"legacy-content:tv:1399:2:1"},"state":"active","attempt":1,"actions":["cancel"],"createdAt":1796130000000,"updatedAt":1796201000000},
         {"jobId":"job_8b78628ae7aa33f6","target":{"kind":"episode","ref":"legacy-content:tv:1399:2:2"},"state":"wanted","attempt":1,"actions":["cancel"],"createdAt":1796130000000,"updatedAt":1796201000000},
         {"jobId":"job_8d260b0dc024ce78","target":{"kind":"episode","ref":"legacy-content:tv:1399:2:3"},"state":"active","attempt":1,"actions":["cancel"],"createdAt":1796130000000,"updatedAt":1796201000000}
+      ],
+      "targets":[
+        {"target":{"kind":"film","ref":"legacy-content:movie:550"},"content":{"namespace":"tmdb","type":"movie","id":"550"},"video":{"content":{"namespace":"tmdb","type":"movie","id":"550"},"id":"movie"},"name":"Film Q","displayLocale":"und"},
+        {"target":{"kind":"film","ref":"legacy-content:movie:551"},"content":{"namespace":"tmdb","type":"movie","id":"551"},"video":{"content":{"namespace":"tmdb","type":"movie","id":"551"},"id":"movie"},"name":"Film A","displayLocale":"und"},
+        {"target":{"kind":"film","ref":"legacy-content:movie:552"},"content":{"namespace":"tmdb","type":"movie","id":"552"},"video":{"content":{"namespace":"tmdb","type":"movie","id":"552"},"id":"movie"},"name":"Saved title","displayLocale":"und"},
+        {"target":{"kind":"film","ref":"legacy-content:movie:553"},"content":{"namespace":"tmdb","type":"movie","id":"553"},"video":{"content":{"namespace":"tmdb","type":"movie","id":"553"},"id":"movie"},"name":"Film Done","displayLocale":"und"},
+        {"target":{"kind":"episode","ref":"legacy-content:tv:1399:2:1"},"content":{"namespace":"tmdb","type":"tv","id":"1399"},"video":{"content":{"namespace":"tmdb","type":"tv","id":"1399"},"id":"episode:2:1"},"name":"Rebecka Martinsson","videoTitle":"Episode 1","season":2,"episode":1,"artwork":{"poster":"https://images.invalid/rebecka.jpg"},"displayLocale":"en-US"},
+        {"target":{"kind":"episode","ref":"legacy-content:tv:1399:2:2"},"content":{"namespace":"tmdb","type":"tv","id":"1399"},"video":{"content":{"namespace":"tmdb","type":"tv","id":"1399"},"id":"episode:2:2"},"name":"Rebecka Martinsson","season":2,"episode":2,"displayLocale":"und"},
+        {"target":{"kind":"episode","ref":"legacy-content:tv:1399:2:3"},"content":{"namespace":"tmdb","type":"tv","id":"1399"},"video":{"content":{"namespace":"tmdb","type":"tv","id":"1399"},"id":"episode:2:3"},"name":"Rebecka Martinsson","season":2,"episode":3,"displayLocale":"und"}
       ],
       "works":[
         {"workId":"work_128770704d3daecc","state":"queued"},
@@ -485,8 +556,11 @@
     {"name":"old native mutation requires an update","phase":"active","client":{"kind":"native","generation":0},"route":"jobs","mutation":true,"expected":{"status":426,"body":{"error":"client_update_required","minimumClientGeneration":1}}},
     {"name":"stale Web mutation reloads without replay","phase":"active","client":{"kind":"web","generation":0},"route":"jobs","mutation":true,"expected":{"status":426,"body":{"error":"client_reload_required","minimumClientGeneration":1,"reload":true}}},
     {"name":"freezing permits neither scheduler","phase":"freezing","client":{"kind":"native","generation":1},"route":"jobs","mutation":true,"expected":{"status":503,"body":{"error":"jobs_cutover_in_progress"}}},
+    {"name":"old native target resolution requires an update","phase":"active","client":{"kind":"native","generation":0},"route":"target_resolve","mutation":true,"expected":{"status":426,"body":{"error":"client_update_required","minimumClientGeneration":1}}},
+    {"name":"freezing blocks target resolution before registration","phase":"freezing","client":{"kind":"native","generation":1},"route":"target_resolve","mutation":true,"expected":{"status":503,"body":{"error":"jobs_cutover_in_progress"}}},
     {"name":"a current wanted replacement is retired","phase":"active","client":{"kind":"web","generation":1},"route":"wanted_replace","mutation":true,"expected":{"status":410,"body":{"error":"legacy_jobs_retired"}}},
     {"name":"a current legacy queue record write is retired","phase":"active","client":{"kind":"native","generation":1},"route":"legacy_queue_write","mutation":true,"expected":{"status":410,"body":{"error":"legacy_jobs_retired"}}},
-    {"name":"a current job command is admitted","phase":"active","client":{"kind":"web","generation":1},"route":"jobs","mutation":true,"expected":{"status":200,"body":{"admitted":true}}}
+    {"name":"a current job command is admitted","phase":"active","client":{"kind":"web","generation":1},"route":"jobs","mutation":true,"expected":{"status":200,"body":{"admitted":true}}},
+    {"name":"a current target resolution is admitted","phase":"active","client":{"kind":"web","generation":1},"route":"target_resolve","mutation":true,"expected":{"status":200,"body":{"admitted":true}}}
   ]
 }

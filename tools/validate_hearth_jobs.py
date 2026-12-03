@@ -20,6 +20,10 @@ TARGET_KINDS = {"film", "episode", "season"}
 REFERENCE_STATES = {"active", "completed", "cancelled"}
 LEGACY_ROUTES = {"wanted_replace", "legacy_queue_write", "legacy_provider_control"}
 LEGACY_VALUE_TYPES = {"bool", "int", "string", "strings"}
+PRESENTATION_FIELDS = {"name", "videoTitle", "season", "episode", "artwork", "displayLocale"}
+FORBIDDEN_TARGET_FIELDS = {
+    "provider", "providerId", "release", "cache", "cached", "ticket", "url",
+    "temporaryUrl", "poll", "polling", "rank", "ranking"}
 
 
 def fail(message="invalid_hearth_jobs"):
@@ -41,6 +45,190 @@ def validate_target(target, request_kind=None):
         fail()
     if request_kind is not None and target["kind"] != request_kind:
         fail()
+
+
+def validate_content_identity(content):
+    if not isinstance(content, dict) or set(content) != {"namespace", "type", "id"}:
+        fail("invalid_target_identity")
+    if not all(opaque(content[key]) for key in ("namespace", "type", "id")):
+        fail("invalid_target_identity")
+
+
+def validate_video_identity(identity, content):
+    if not isinstance(identity, dict) or set(identity) != {"content", "id"}:
+        fail("invalid_target_identity")
+    validate_content_identity(identity["content"])
+    if identity["content"] != content or not opaque(identity["id"]):
+        fail("invalid_target_identity")
+
+
+def validate_presentation(presentation, require_name=True):
+    if not isinstance(presentation, dict) or not set(presentation) <= PRESENTATION_FIELDS:
+        fail("invalid_target_presentation")
+    if require_name and "name" not in presentation:
+        fail("invalid_target_presentation")
+    for key in ("name", "videoTitle", "displayLocale"):
+        if key in presentation and not opaque(presentation[key]):
+            fail("invalid_target_presentation")
+    for key in ("season", "episode"):
+        if key in presentation and (type(presentation[key]) is not int or presentation[key] < 0):
+            fail("invalid_target_presentation")
+    if "artwork" in presentation:
+        artwork = presentation["artwork"]
+        if not isinstance(artwork, dict) or not artwork or not all(
+            opaque(key) and opaque(value) for key, value in artwork.items()
+        ):
+            fail("invalid_target_presentation")
+
+
+def validate_target_descriptor(descriptor):
+    if not isinstance(descriptor, dict):
+        fail("invalid_target_descriptor")
+    common = {"target", "content", "name", "displayLocale"}
+    if not common <= set(descriptor) <= common | {"video", "group"} | PRESENTATION_FIELDS:
+        fail("invalid_target_descriptor")
+    validate_target(descriptor["target"])
+    validate_content_identity(descriptor["content"])
+    kind = descriptor["target"]["kind"]
+    identity_key = "group" if kind == "season" else "video"
+    if identity_key not in descriptor or ({"video", "group"} - {identity_key}) & set(descriptor):
+        fail("invalid_target_descriptor")
+    validate_video_identity(descriptor[identity_key], descriptor["content"])
+    validate_presentation({key: descriptor[key] for key in descriptor if key in PRESENTATION_FIELDS})
+    if FORBIDDEN_TARGET_FIELDS & set(walk_keys(descriptor)):
+        fail("provider_target_field")
+
+
+def target_key(authority, request):
+    identity_key = "group" if request["kind"] == "season" else "video"
+    return canonical([authority, request["kind"], request["content"], request[identity_key]])
+
+
+def validate_resolve_request(request):
+    if not isinstance(request, dict) or "kind" not in request or "content" not in request:
+        fail("invalid_target_resolution")
+    kind = request["kind"]
+    identity_key = "group" if kind == "season" else "video"
+    if kind not in TARGET_KINDS or set(request) != {"kind", "content", identity_key}:
+        fail("invalid_target_resolution")
+    validate_content_identity(request["content"])
+    validate_video_identity(request[identity_key], request["content"])
+
+
+def resolve_targets(vector):
+    durable_targets = {}
+    durable_descriptors = {}
+    catalogs = {}
+    results = []
+    registrations = {}
+    for registration in vector["registrations"]:
+        validate_resolve_request(registration["request"])
+        validate_target(registration["target"], registration["request"]["kind"])
+        key = target_key(registration["authenticatedAuthority"], registration["request"])
+        registrations[key] = registration
+    for call in vector["calls"]:
+        context = call["context"]
+        request = call["request"]
+        if set(context) != {"authenticatedAuthority", "displayLocale"}:
+            fail("invalid_target_resolution")
+        if not all(opaque(context[key]) for key in context):
+            fail("invalid_target_resolution")
+        validate_resolve_request(request)
+        key = target_key(context["authenticatedAuthority"], request)
+        registration = registrations[key]
+        target = durable_targets.setdefault(registration["target"]["ref"], copy.deepcopy(registration["target"]))
+        validate_target(target, request["kind"])
+        metadata = registration["metadata"]
+        if (
+            not opaque(metadata["defaultLocale"])
+            or not isinstance(metadata["presentations"], dict)
+            or metadata["defaultLocale"] not in metadata["presentations"]
+        ):
+            fail("invalid_target_resolution")
+        for locale, candidate in metadata["presentations"].items():
+            if not opaque(locale) or "displayLocale" in candidate:
+                fail("invalid_target_resolution")
+            validate_presentation(candidate)
+        localized = metadata["presentations"].get(
+            context["displayLocale"], metadata["presentations"][metadata["defaultLocale"]]
+        )
+        presentation = copy.deepcopy(localized)
+        presentation["displayLocale"] = context["displayLocale"]
+        identity_key = "group" if request["kind"] == "season" else "video"
+        descriptor = {
+            "target": copy.deepcopy(target),
+            "content": copy.deepcopy(request["content"]),
+            identity_key: copy.deepcopy(request[identity_key]),
+            **presentation,
+        }
+        validate_target_descriptor(descriptor)
+        durable_descriptors[target["ref"]] = descriptor
+        if request["kind"] == "season":
+            catalog = metadata["catalog"]
+            if not isinstance(catalog, list) or not catalog:
+                fail("invalid_season_catalog")
+            registered = []
+            for entry in catalog:
+                if set(entry) != {"video", "available", "target", "presentation"}:
+                    fail("invalid_season_catalog")
+                validate_video_identity(entry["video"], request["content"])
+                validate_target(entry["target"], "episode")
+                validate_presentation(entry["presentation"])
+                if type(entry["available"]) is not bool:
+                    fail("invalid_season_catalog")
+                child = {
+                    "target": copy.deepcopy(entry["target"]),
+                    "content": copy.deepcopy(request["content"]),
+                    "video": copy.deepcopy(entry["video"]),
+                    **copy.deepcopy(entry["presentation"]),
+                }
+                validate_target_descriptor(child)
+                durable_targets.setdefault(entry["target"]["ref"], copy.deepcopy(entry["target"]))
+                durable_descriptors[entry["target"]["ref"]] = child
+                registered.append({key: copy.deepcopy(entry[key]) for key in ("video", "available")})
+            catalogs[target["ref"]] = registered
+        results.append({"status": 200, "body": {"target": target, "descriptor": descriptor}})
+    return {
+        "results": results,
+        "targets": list(durable_targets.values()),
+        "descriptors": list(durable_descriptors.values()),
+        "catalogs": catalogs,
+    }
+
+
+def validate_job_read(read):
+    if set(read) != {"denJobs", "records", "targets"}:
+        fail("invalid_job_read")
+    if not isinstance(read["denJobs"], dict):
+        fail("invalid_job_read")
+    validate_store(read["records"])
+    by_ref = {}
+    for descriptor in read["targets"]:
+        validate_target_descriptor(descriptor)
+        ref = descriptor["target"]["ref"]
+        if ref in by_ref:
+            fail("invalid_job_read")
+        by_ref[ref] = descriptor
+    used = {
+        record["target"]["ref"]
+        for key in ("requests", "jobs")
+        for record in read["records"][key]
+    }
+    if used != set(by_ref):
+        fail("invalid_job_read")
+
+
+def job_read(advertisement, records, descriptors):
+    used = list(dict.fromkeys(
+        record["target"]["ref"] for key in ("requests", "jobs") for record in records[key]
+    ))
+    read = {
+        "denJobs": copy.deepcopy(advertisement["denJobs"]),
+        "records": copy.deepcopy(records),
+        "targets": [copy.deepcopy(descriptors[ref]) for ref in used],
+    }
+    validate_job_read(read)
+    return read
 
 
 def validate_request(request):
@@ -354,6 +542,75 @@ class CommandStore:
         return {"referenceId": event["referenceId"], "jobId": event["jobId"]}
 
 
+def run_target_journey(vector, advertisement, cutover_id):
+    resolution = resolve_targets(vector)
+    descriptors = {item["target"]["ref"]: item for item in resolution["descriptors"]}
+    registrations = {
+        item["target"]["ref"]: item for item in vector["registrations"]
+    }
+    store = CommandStore({"requests": [], "references": [], "jobs": []}, vector["allocations"], cutover_id)
+    starts = {}
+    for case in vector["starts"]:
+        command = case["command"]
+        target = command["arguments"]["target"]
+        if target["ref"] not in descriptors:
+            result = {"status": 409, "error": "target_not_registered"}
+        else:
+            allocation = vector["allocations"][command["commandId"]]
+            registration = registrations[target["ref"]]
+            if command["arguments"]["kind"] == "season":
+                expected_children = [
+                    {
+                        "target": entry["target"],
+                        "state": "queued" if entry["available"] else "wanted",
+                    }
+                    for entry in registration["metadata"]["catalog"]
+                ]
+                actual_children = [
+                    {"target": child["target"], "state": child["state"]}
+                    for child in allocation["children"]
+                ]
+                if actual_children != expected_children:
+                    fail("season_catalog_not_consumed")
+            elif registration["metadata"]["sources"] == [] and allocation["children"][0]["state"] != "wanted":
+                fail("empty_source_not_wanted")
+            result = store.execute(command)
+        starts[case["name"]] = [result, result if result["status"] != 200 else store.execute(command)]
+
+    snapshot = store.snapshot()
+
+    def scoped_records(scope):
+        if scope["kind"] == "list":
+            return snapshot
+        if scope["kind"] == "request":
+            request_ids = {scope["requestId"]}
+            references = [item for item in snapshot["references"] if item["requestId"] in request_ids]
+            job_ids = {item["jobId"] for item in references}
+        elif scope["kind"] == "job":
+            job_ids = {scope["jobId"]}
+            references = [item for item in snapshot["references"] if item["jobId"] in job_ids]
+            request_ids = {item["requestId"] for item in references}
+        else:
+            result = starts[scope["start"]][0]["result"]
+            request_ids = {result["requestId"]}
+            job_ids = set(result["jobIds"])
+            references = [
+                item for item in snapshot["references"]
+                if item["requestId"] in request_ids and item["jobId"] in job_ids
+            ]
+        return {
+            "requests": [item for item in snapshot["requests"] if item["requestId"] in request_ids],
+            "references": references,
+            "jobs": [item for item in snapshot["jobs"] if item["jobId"] in job_ids],
+        }
+
+    reads = {
+        scope["name"]: job_read(advertisement, scoped_records(scope), descriptors)
+        for scope in vector["readScopes"]
+    }
+    return {"resolution": resolution, "starts": starts, "records": snapshot, "reads": reads}
+
+
 def deterministic_id(prefix, cutover_id, source_key):
     digest = hashlib.sha256(canonical([prefix, cutover_id, source_key]).encode()).hexdigest()[:16]
     return f"{prefix}_{digest}"
@@ -406,8 +663,14 @@ def legacy_meaning(row, observations):
     media_type, media_id, season, episode = parts[1:]
     if media_type == "movie":
         target = {"kind": "film", "ref": f"legacy-content:movie:{media_id}"}
+        content = {"namespace": "tmdb", "type": "movie", "id": media_id}
+        identity_key = "video"
+        identity = {"content": content, "id": "movie"}
     else:
         target = {"kind": "episode", "ref": f"legacy-content:{coordinate}"}
+        content = {"namespace": "tmdb", "type": "tv", "id": media_id}
+        identity_key = "video"
+        identity = {"content": content, "id": f"episode:{season}:{episode}"}
     request_key = f"direct:{row['name']}"
     request_target = target
     release = stamped_value(values, "release")
@@ -445,10 +708,32 @@ def legacy_meaning(row, observations):
         "requestKey": request_key,
         "requestTarget": request_target,
         "target": target,
+        "content": content,
+        "identityKey": identity_key,
+        "identity": identity,
         "state": state,
         "requestedAt": requested_at,
         "releaseIdentity": release_identity,
     }
+
+
+def legacy_presentation(row):
+    parts = row["name"].split(":")
+    title = stamped_value(row["values"], "title")
+    presentation = {"name": "Saved title", "displayLocale": "und"}
+    if title is not None:
+        try:
+            parsed = json.loads(title)
+        except (TypeError, json.JSONDecodeError):
+            fail("invalid_legacy_row")
+        if not isinstance(parsed, dict) or not opaque(parsed.get("title")):
+            fail("invalid_legacy_row")
+        presentation["name"] = parsed["title"]
+    if parts[1] == "tv":
+        presentation["season"] = int(parts[3])
+        presentation["episode"] = int(parts[4])
+    validate_presentation(presentation)
+    return presentation
 
 
 def convert(conversion):
@@ -471,10 +756,36 @@ def convert(conversion):
         ):
             fail("invalid_probe_receipt")
         observations[receipt["rowName"]] = receipt
+    rows_by_name = {row["name"]: row for row in conversion["legacyRows"]}
+    if len(rows_by_name) != len(conversion["legacyRows"]):
+        fail("invalid_legacy_row")
+    edge_presentation = {}
+    for handoff in conversion.get("edgePresentation", []):
+        if set(handoff) != {"sourceName", "sourceRevision", "presentation"}:
+            fail("invalid_edge_presentation")
+        source_name = handoff["sourceName"]
+        if (
+            source_name not in rows_by_name
+            or handoff["sourceRevision"] != conversion["legacySnapshotRevision"]
+            or source_name in edge_presentation
+        ):
+            fail("invalid_edge_presentation")
+        validate_presentation(handoff["presentation"])
+        parts = source_name.split(":")
+        coordinates = handoff["presentation"]
+        if parts[1] == "tv" and (
+            coordinates.get("season", int(parts[3])) != int(parts[3])
+            or coordinates.get("episode", int(parts[4])) != int(parts[4])
+        ):
+            fail("invalid_edge_presentation")
+        if parts[1] == "movie" and ({"season", "episode"} & set(coordinates)):
+            fail("invalid_edge_presentation")
+        edge_presentation[source_name] = copy.deepcopy(handoff["presentation"])
     items = []
     groups = {}
     work_groups = {}
     jobs = []
+    targets = []
     references = []
     works = []
     work_references = []
@@ -484,6 +795,7 @@ def convert(conversion):
     for row in sorted(conversion["legacyRows"], key=lambda item: item["name"]):
         meaning = legacy_meaning(row, observations)
         meaning["sourceName"] = row["name"]
+        meaning["presentation"] = edge_presentation.get(row["name"], legacy_presentation(row))
         items.append(meaning)
         groups.setdefault(meaning["requestKey"], []).append(meaning)
         if meaning["state"] in {"queued", "active"}:
@@ -527,6 +839,14 @@ def convert(conversion):
             "createdAt": meaning["requestedAt"],
             "updatedAt": conversion["activatedAt"],
         })
+        descriptor = {
+            "target": copy.deepcopy(meaning["target"]),
+            "content": copy.deepcopy(meaning["content"]),
+            meaning["identityKey"]: copy.deepcopy(meaning["identity"]),
+            **copy.deepcopy(meaning["presentation"]),
+        }
+        validate_target_descriptor(descriptor)
+        targets.append(descriptor)
         work_id = None
         work_reference_id = None
         adoption_id = None
@@ -583,6 +903,7 @@ def convert(conversion):
         "requests": requests,
         "references": references,
         "jobs": jobs,
+        "targets": targets,
         "works": works,
         "workReferences": work_references,
         "adoptions": adoptions,
@@ -813,6 +1134,45 @@ def main():
     assert vectors["version"] == 1
     assert timestamp(vectors["minimumClientGeneration"])
     assert opaque(vectors["cutoverId"])
+    assert vectors["advertisement"] == {
+        "denJobs": {
+            "version": 1,
+            "targetResolution": 1,
+            "minimumClientGeneration": vectors["minimumClientGeneration"],
+            "cutoverId": vectors["cutoverId"],
+            "phase": "active",
+        }
+    }
+
+    target_vector = vectors["targetJourney"]
+    journey = run_target_journey(target_vector, vectors["advertisement"], vectors["cutoverId"])
+    resolution = journey["resolution"]
+    expected = target_vector["expected"]
+    assert resolution["results"] == target_vector["expectedResults"]
+    assert [item["ref"] for item in resolution["targets"]] == expected["targets"]
+    assert list(resolution["catalogs"].values()) == [expected["seasonCatalog"]]
+    assert resolution["results"][0]["body"]["target"] == resolution["results"][1]["body"]["target"]
+    assert resolution["results"][0] == resolution["results"][2]
+    assert resolution["results"][3] == resolution["results"][4]
+    assert resolution["results"][0]["body"]["descriptor"]["displayLocale"] != (
+        resolution["results"][1]["body"]["descriptor"]["displayLocale"]
+    )
+    assert all(item["metadata"]["sources"] == [] for item in target_vector["registrations"])
+    assert all(pair == [expected["starts"][name]] * 2 for name, pair in journey["starts"].items())
+    assert [item["jobId"] for item in journey["records"]["jobs"]] == expected["createdJobIds"]
+    assert [item["jobId"] for item in journey["records"]["jobs"] if item["state"] == "wanted"] == (
+        expected["wantedJobIds"]
+    )
+    assert list(journey["reads"]) == expected["readScopes"]
+    assert all(set(read) == {"denJobs", "records", "targets"} for read in journey["reads"].values())
+    assert all(read["denJobs"] == vectors["advertisement"]["denJobs"] for read in journey["reads"].values())
+    assert {
+        name: [descriptor["target"]["ref"] for descriptor in read["targets"]]
+        for name, read in journey["reads"].items()
+    } == expected["readTargets"]
+    assert [item["jobId"] for item in journey["reads"]["list"]["records"]["jobs"]] == (
+        expected["createdJobIds"]
+    )
 
     states = set()
     for job in vectors["recordCases"]:
@@ -833,6 +1193,11 @@ def main():
     assert converted == conversion["expected"]
     assert convert(conversion) == converted
     validate_store({key: converted[key] for key in ("requests", "references", "jobs")})
+    for descriptor in converted["targets"]:
+        validate_target_descriptor(descriptor)
+    assert {descriptor["target"]["ref"] for descriptor in converted["targets"]} == {
+        job["target"]["ref"] for job in converted["jobs"]
+    }
     for work in converted["works"]:
         validate_work(work)
     for reference in converted["workReferences"]:
@@ -866,8 +1231,19 @@ def main():
         "works": converted["works"],
         "workReferences": converted["workReferences"],
         "adoptions": converted["adoptions"],
+        "targets": converted["targets"],
     }
     assert not forbidden & set(walk_keys(execution_state))
+    assert not FORBIDDEN_TARGET_FIELDS & set(walk_keys(converted["targets"]))
+    converted_by_state = {
+        job["state"]: next(
+            descriptor for descriptor in converted["targets"]
+            if descriptor["target"] == job["target"]
+        )
+        for job in converted["jobs"]
+    }
+    assert "completed" in converted_by_state and "cancelled" in converted_by_state
+    assert converted_by_state["cancelled"]["name"] == "Saved title"
     assert set(conversion["discardedStoredFields"]) == {
         "lease", "release.identity", "release.url", "tried", "candidates", "retries", "race",
         "reannounced", "progress"
