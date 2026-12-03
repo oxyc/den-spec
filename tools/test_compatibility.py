@@ -40,12 +40,40 @@ class CompatibilityVectorsTests(unittest.TestCase):
         for form in scalar_forms:
             for value in (None, "", "   ", 7, [], {}):
                 with self.subTest(form=form, value=value):
-                    self.assertEqual(compat.source_status({"stream": {form: value}}, {}), "declared")
+                    self.assertEqual(compat.source_status(
+                        {"feature": f"source.{form}", "stream": {form: value}}, {}), "declared")
         for form in archive_forms:
             for value in (None, [], "https://media.invalid/archive", {}, ["archive"],
                           [{"url": None}], [{"url": ""}], [{"url": "   "}]):
                 with self.subTest(form=form, value=value):
-                    self.assertEqual(compat.source_status({"stream": {form: value}}, {}), "declared")
+                    self.assertEqual(compat.source_status(
+                        {"feature": f"source.{form}", "stream": {form: value}}, {}), "declared")
+
+    def test_source_status_does_not_use_a_different_valid_locator(self):
+        cases = (
+            {"feature": "source.nzbUrl", "stream": {
+                "nzbUrl": None, "url": "https://media.invalid/fallback.mp4"}},
+            {"feature": "source.rarUrls", "stream": {
+                "rarUrls": [], "url": "https://media.invalid/fallback.mp4"}},
+        )
+        for case in cases:
+            with self.subTest(feature=case["feature"]):
+                self.assertEqual(compat.source_status(case, {}), "declared")
+
+    def test_standard_consumer_evidence_requires_raw_den_extensions(self):
+        vectors = json.loads((compat.ROOT / "vectors/stremio-compat-v1.json").read_text())
+        case = next(item for item in vectors["sourceForms"] if "endToEndRoute" in item)
+        route = next(item for item in vectors["addons"][0]["routes"]
+                     if item["id"] == case["endToEndRoute"])
+        projected = {route["id"]: compat.standard_response(route["resource"], route["response"])}
+
+        missing_presentation = json.loads(json.dumps(route["response"]))
+        del missing_presentation["denSourcePresentation"]
+        missing_source = json.loads(json.dumps(route["response"]))
+        del missing_source["streams"][0]["denSource"]
+        for raw in (missing_presentation, missing_source):
+            with self.assertRaises(AssertionError):
+                compat.source_status(case, projected, {route["id"]: raw})
 
     def test_executable_source_rows_require_den_mapping_evidence(self):
         broken = json.loads(json.dumps(self.corpus))

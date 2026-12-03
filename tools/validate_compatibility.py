@@ -73,14 +73,26 @@ def valid_source_forms(stream):
     return forms
 
 
-def source_status(case, routes):
-    forms = valid_source_forms(case["stream"])
-    status = "recognized" if forms else "declared"
+def source_feature_form(feature):
+    return next((form for form in SOURCE_FORMS
+                 if feature == f"source.{form}" or feature.startswith(f"source.{form}-")), None)
+
+
+def source_status(case, routes, raw_routes=None):
+    form = source_feature_form(case["feature"])
+    status = "recognized" if form in valid_source_forms(case["stream"]) else "declared"
     if "endToEndRoute" in case:
         projected = routes[case["endToEndRoute"]]
-        assert status == "recognized" and any(
-            all(stream.get(form) == case["stream"][form] for form in forms)
-            for stream in projected["streams"])
+        raw = raw_routes[case["endToEndRoute"]]
+        assert status == "recognized" and isinstance(case["stream"].get("denSource"), dict)
+        assert "denSourcePresentation" in raw and "denSourcePresentation" not in projected
+        assert any(stream.get(form) == case["stream"][form]
+                   and isinstance(stream.get("denSource"), dict)
+                   and all(stream["denSource"].get(key) == value
+                           for key, value in case["stream"]["denSource"].items())
+                   for stream in raw["streams"])
+        assert any(stream.get(form) == case["stream"][form] and "denSource" not in stream
+                   for stream in projected["streams"])
         status = "tested"
     return status
 
@@ -102,8 +114,9 @@ def run_stremio(path):
     assert vectors["version"] == 1 and len(vectors["addons"]) >= 2
     full = vectors["addons"][0]
     assert keep(full["manifest"], MANIFEST_FIELDS) == {key: value for key, value in full["manifest"].items() if not key.startswith("den")}
-    routes = {}
+    routes, raw_routes = {}, {}
     for route in full["routes"]:
+        raw_routes[route["id"]] = route["response"]
         routes[route["id"]] = standard_response(route["resource"], route["response"])
         assert routes[route["id"]] == route["standardExpected"], route["id"]
 
@@ -122,7 +135,7 @@ def run_stremio(path):
         assert activity.project(event, context["identity"], context["video"], locator) == case["expected"]
 
     for case in vectors["sourceForms"]:
-        assert source_status(case, routes) == case["expectedStatus"], case["feature"]
+        assert source_status(case, routes, raw_routes) == case["expectedStatus"], case["feature"]
     actual = {"addons": len(vectors["addons"]), "routes": len(full["routes"]),
               "events": len(enabled), "sourceForms": len(vectors["sourceForms"])}
     assert actual == vectors["expected"]
