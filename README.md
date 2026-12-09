@@ -146,6 +146,14 @@ tests, so a client that drifts from the spec fails its build rather than corrupt
   cargo test -p den-sync --test assistant write_assistant_vectors -- --ignored`.
 - [`wire/routes-v1.md`](wire/routes-v1.md): den-edge's table of every address for each service, and the rule
   every client applies to it — order, health check, and the home check before a plain LAN address.
+- [`wire/atlas-api-v1.md`](wire/atlas-api-v1.md) (`atlas-api/1`): den-atlas's HTTP API — the Stremio routes, the
+  dataset descriptor, `/index/*`, the billboard, airing, `/embed` and health — with its status codes, error codes,
+  `X-Den-Degraded` values and prose guard. [`vectors/atlas-api-v1.json`](vectors/atlas-api-v1.json) is the
+  machine-readable route table, [`schemas/atlas-api-v1.schema.json`](schemas/atlas-api-v1.schema.json) the response
+  envelopes, and [`vectors/atlas-filter-canonical-v1.json`](vectors/atlas-filter-canonical-v1.json) the
+  `/index/filter` canonical URL cases (written by hand in den-atlas, copied here). Validate with
+  `python3 tools/validate_atlas_api.py`; add `--schema <file>` to compare the table with a `/index/schema.json`
+  captured from a running atlas.
 - [`wire/store-v5.md`](wire/store-v5.md): the current single mmap'd artifact den-atlas serves from — every
   per-title signal and both vector matrices in one columnar file. Written by den-dataset, read by
   den-core's `den-store`. v5 adds sparse public-authority rating evidence for title details;
