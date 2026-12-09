@@ -1,5 +1,24 @@
 # den-spec
 
+Den is a film and series app for Apple TV, iPhone, iPad, the browser and smart TVs. It is a client for your own
+Stremio-compatible sources: Den ships no content and no sources, and plays only from the addons you configure.
+**den-spec is the contract between Den's parts**: Markdown specifications, JSON schemas and test vectors that every
+client and service loads in its own tests.
+
+| Repository | What it is |
+|---|---|
+| [den-edge](https://github.com/oxyc/den-edge) | Den Web (browser and smart-TV app) and the relay that syncs a household's encrypted library |
+| [den-hearth](https://github.com/oxyc/den-hearth) | the self-hosted media node: streams from your addons, trailers, subtitles, remux |
+| [den-atlas](https://github.com/oxyc/den-atlas) | the dataset addon: search, browse rows and "more like this" |
+| [den-dataset](https://github.com/oxyc/den-dataset) | builds the discovery dataset den-atlas serves |
+| [den-core](https://github.com/oxyc/den-core) | the shared library and sync rules, in Rust, for the Apple apps and Den Web |
+| **den-spec** (this one) | the wire formats and test vectors the others are held to |
+| [den-mcp](https://github.com/oxyc/den-mcp) | the MCP server that lets an assistant search Den and, with consent, queue library changes |
+
+To work on it, see [CONTRIBUTING.md](CONTRIBUTING.md); to report a flaw in a format, [SECURITY.md](SECURITY.md).
+
+## Formats
+
 The wire formats Den's clients share, with the test vectors that keep them in step. The Apple TV app, Den Web
 ([den-edge](https://github.com/oxyc/den-edge)'s web app) and den-edge each load the vectors in their own
 tests, so a client that drifts from the spec fails its build rather than corrupting a library.
