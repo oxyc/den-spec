@@ -695,7 +695,7 @@ name den-core returns. The retired v3 operation names are invalid requests; curr
 
 ## 17. The download queue
 
-The debrid downloads a household has asked for, shared by every client (oxyc/den#202): a download queued in one
+The debrid downloads a household has asked for, shared by every client: a download queued in one
 place shows, and plays, in every other. The queue is **settings rows** (v2 §3): sealed, uncompressed (§4), merged by
 den-core, and invisible to den-edge. Vectors: `../vectors/library-v4-downloads.json`.
 

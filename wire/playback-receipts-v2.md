@@ -381,8 +381,8 @@ to progress 1 it writes the visible Den play `plays["0"] = endedAt` for receipt 
 register merge). Progress alone is not a completed-watch result. The route's profile-scoped
 `set:playback-receipts-applied[id]` record is written at the application time.
 
-Progress and replay record MUST become durable atomically and MUST be read back before ACK. Den #719 remains the
-native Apple atomicity blocker; v2 does not weaken it. Library merge means a progress write after `endedAt` wins.
+Progress and replay record MUST become durable atomically and MUST be read back before ACK. The native
+Apple atomicity work remains open; v2 does not weaken it. Library merge means a progress write after `endedAt` wins.
 Duplicate callback, drain, another device, delayed generation and late ACK are harmless through callback binding,
 the replay set and cumulative ACK. A receipt never writes household activity or another profile's replay set.
 
@@ -426,9 +426,8 @@ or explicitly accepted before rollout. Source/light contract checks are not devi
   [den-edge #1165](https://github.com/oxyc/den-edge/issues/1165) and the canonical Web investigation
   [den-edge #1162](https://github.com/oxyc/den-edge/issues/1162).
 - Trusted v2 context and sealing: [den-hearth #225](https://github.com/oxyc/den-hearth/issues/225).
-- iPhone, iPad and tvOS routing/apply: [den #776](https://github.com/oxyc/den/issues/776), preserving the atomicity
-  work in [den #719](https://github.com/oxyc/den/issues/719).
-- Cross-platform completion and performance accounting: [den #481](https://github.com/oxyc/den/issues/481).
+- iPhone, iPad and tvOS routing/apply, preserving the atomicity work already done.
+- Cross-platform completion and performance accounting.
 
 Until those land and qualify their production paths, v2 is specified but unimplemented on every target. Tizen 3 is
 the only explicit product exclusion and keeps its handoff. Visitor is protocol-inapplicable by design, not a target

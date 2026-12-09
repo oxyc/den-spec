@@ -118,7 +118,7 @@ what an unenforced contract is worth.
 | ~~`votes`~~ | | **REMOVED — see below** |
 
 **`card_poster` is optional, and it is the only optional section in store-v1.** A reader must treat its
-absence as "no poster paths", never as an error: the producer stopped writing it under oxyc/den#118,
+absence as "no poster paths", never as an error: the producer stopped writing it
 because a poster path is licensed vendor content and the store is a public artifact. A reader wanting
 artwork has two other sources — a batch metadata route, and the metahub URL keyed by IMDb id — and so
 loses art rather than the card. A reader that takes the whole card map down when this section is missing

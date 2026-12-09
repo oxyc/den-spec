@@ -138,7 +138,7 @@ what an unenforced contract is worth.
 
 **`card_poster` is optional**, as are the role lists, the source authors, `ent_imdb`, the person traits,
 the birthplaces, the tentative facets, and the studio and award sections below; nothing else is. A reader must treat its
-absence as "no poster paths", never as an error: the producer stopped writing it under oxyc/den#118,
+absence as "no poster paths", never as an error: the producer stopped writing it
 because a poster path is licensed vendor content and the store is a public artifact. A reader wanting
 artwork has two other sources — a batch metadata route, and the metahub URL keyed by IMDb id — and so
 loses art rather than the card. A reader that takes the whole card map down when this section is missing
@@ -331,7 +331,7 @@ not an error; present, it has one entry per entity. On the published facts: 131,
 | `ent_born_prec` | `u8` | E | 0 day · 1 month · 2 year · 3 decade · 4 century · `0xFF` none |
 | `ent_died` / `ent_died_prec` | `i32` / `u8` | E | the same, for the date of death (P570) |
 
-What Wikidata states about a person (oxyc/den#136), and nothing else: no gender is inferred from a name or
+What Wikidata states about a person, and nothing else: no gender is inferred from a name or
 a photo, no nationality from a birthplace. Each is read at best rank, as `wdt:` reads it. A gender, a
 country or an occupation is the item Wikidata names, stored as an entity id like any credit, so a reader
 shows its `ent_name` — whatever values the data holds, which are not only male and female. The items a
@@ -412,7 +412,7 @@ Indexed it is **0.4 µs and flat**. 355 KB.
 
 The production companies a viewer browses by: a house style (Ghibli, Aardman, Hammer) or a curation (A24,
 Searchlight). A title's studios are its `companies` entries found in `studio_ent_v`. They are a hand-kept
-list in den-dataset, `data/iconic-studios.json` (oxyc/den#132), because no measure over plots or credits
+list in den-dataset, `data/iconic-studios.json`, because no measure over plots or credits
 finds the curatorial labels; the writer ships the ones the corpus credits.
 
 One studio is often several Wikidata items — a TV or animation arm, a renamed item, a duplicate — so a
