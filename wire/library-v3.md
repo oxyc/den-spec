@@ -8,8 +8,8 @@ den-core, as ops both clients call (§11); a client never re-implements a merge,
 
 Why: in v2 each episode is its own row (~1 KiB charged), and each change a person makes is also kept forever as a
 `tracker-event` row carrying whole rows (~3.6 KiB per episode, ~6 KiB per film). A heavy viewer fills a library in
-a few thousand episodes (oxyc/den#163). v3 stores 32 episodes per row, keeps no per-change history, records
-rewatches, lets any client deliver to trackers (oxyc/den#162), and does it without any client losing or
+a few thousand episodes. v3 stores 32 episodes per row, keeps no per-change history, records
+rewatches, lets any client deliver to trackers, and does it without any client losing or
 contradicting state another wrote.
 
 Words: *MUST* is a rule a client breaks at the cost of other clients; *should* is advice.

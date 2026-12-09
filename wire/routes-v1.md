@@ -2,7 +2,7 @@
 
 How a Den client finds the address that reaches each of the deployment's services from where it is now: on the
 LAN at home, on the tailnet, or through the public names. den-edge publishes one table, and every client applies
-the same rule to it (oxyc/den#16).
+the same rule to it.
 
 ## 1. The table
 
@@ -12,9 +12,9 @@ the same rule to it (oxyc/den#16).
 {
   "v": 1,
   "addons": {
-    "edge":  [{"url": "http://192.168.86.193:8094"}, {"url": "https://pve.example.ts.net:8443"}, {"url": "https://d-api.example.fi"}],
-    "scout": [{"url": "http://192.168.86.193:8080"}, {"url": "https://pve.example.ts.net:8443/scout"}, {"url": "https://d-scout.example.fi", "access": true}],
-    "remux": [{"url": "http://192.168.86.193:8095/remux"}, {"url": "https://pve.example.ts.net:8443/remux"}, {"url": "https://d-remux.example.fi/remux", "access": true}]
+    "edge":  [{"url": "http://192.0.2.10:8094"}, {"url": "https://box.example.ts.net:8443"}, {"url": "https://d-api.example.fi"}],
+    "scout": [{"url": "http://192.0.2.10:8080"}, {"url": "https://box.example.ts.net:8443/scout"}, {"url": "https://d-scout.example.fi", "access": true}],
+    "remux": [{"url": "http://192.0.2.10:8095/remux"}, {"url": "https://box.example.ts.net:8443/remux"}, {"url": "https://d-remux.example.fi/remux", "access": true}]
   }
 }
 ```
@@ -58,7 +58,7 @@ If no entry passes: trailers fall back to YouTube, and a service without a route
 
 ## 3. The home check
 
-A plain `http://` entry is unauthenticated: on another network, `192.168.86.x` can be a stranger's device, and a
+A plain `http://` entry is unauthenticated: on another network, `192.0.2.x` can be a stranger's device, and a
 client must not hand it install URLs or library traffic.
 
 Before a client uses one, it reads `GET /lib/{id}/changes?since=0&limit=1` from the `edge` entry on the same host.
@@ -77,7 +77,7 @@ sealed config segment) goes with it to whichever entry wins, as `winner.url + re
 
 ## 5. Deployment (informative)
 
-A deployment builds the table from four facts. oxyc/den's `deploy/render-env.sh` takes them from `.env`:
+A deployment builds the table from four facts, which the author's deployment takes from its environment file:
 
 | Fact | Gives |
 |---|---|

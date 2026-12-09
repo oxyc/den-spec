@@ -1,6 +1,6 @@
 # Play results, v1
 
-What a TV says back about a Play on TV request it took (oxyc/den#476): that it is preparing the source, that the
+What a TV says back about a Play on TV request it took: that it is preparing the source, that the
 player started, or why it did not. Every requester — Den Web, a native sender, an assistant through den-mcp — shows
 the same outcome from the same evidence, and nobody reports "Playing" from anything but the TV's player.
 

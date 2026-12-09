@@ -1,7 +1,7 @@
 # Assistant writes, v1
 
 How an assistant (Claude, ChatGPT) connected through den-mcp changes a library — adds to or takes off the watchlist,
-marks seen or unseen, rates — while no Den is open (oxyc/den#217). den-mcp **seals** a request to the library; it can
+marks seen or unseen, rates — while no Den is open. den-mcp **seals** a request to the library; it can
 never **open** anything. Devices (the TV, Den Web) drain the requests, check them, and apply them through the same
 den-core ops a person's tap uses, so tracker delivery and the removals latch (library v4 §9) apply unchanged.
 

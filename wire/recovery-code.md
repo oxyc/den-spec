@@ -258,7 +258,7 @@ first-run screen and Settings › Library offer the same.
    - A device already holding this library: nothing to do.
    - A device holding another den-edge library asks first, then moves into the recovered one as an inbox `libraryKey`
      message moves a TV (inbox v1 §2; library v4 §12): its rows are merged in. **Known limit**: a TV holding a v4
-     library cannot move yet (oxyc/den#192), and every TV that could have made a code holds one, so until that lands
+     library cannot move yet, and every TV that could have made a code holds one, so until that lands
      a TV redeems only where it holds no den-edge library; it says why otherwise. Den Web is not affected.
 6. Zero the code, `A` and `wrapKey`. Show once: "Your recovery code still works. If anyone else may have seen it,
    make a new one in Settings."

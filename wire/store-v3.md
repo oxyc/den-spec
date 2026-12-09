@@ -154,7 +154,7 @@ what an unenforced contract is worth.
 **`card_poster` is optional**, as are the role lists, `ent_imdb`, and the studio, award and Wikidata-name
 sections below;
 nothing else is. A reader must treat its
-absence as "no poster paths", never as an error: the producer stopped writing it under oxyc/den#118,
+absence as "no poster paths", never as an error: the producer stopped writing it
 because a poster path is licensed vendor content and the store is a public artifact. A reader wanting
 artwork has two other sources — a batch metadata route, and the metahub URL keyed by IMDb id — and so
 loses art rather than the card. A reader that takes the whole card map down when this section is missing
@@ -320,7 +320,7 @@ Indexed it is **0.4 µs and flat**. 355 KB.
 
 The production companies a viewer browses by: a house style (Ghibli, Aardman, Hammer) or a curation (A24,
 Searchlight). A title's studios are its `companies` entries found in `studio_ent_v`. They are a hand-kept
-list in den-dataset, `data/iconic-studios.json` (oxyc/den#132), because no measure over plots or credits
+list in den-dataset, `data/iconic-studios.json`, because no measure over plots or credits
 finds the curatorial labels; the writer ships the ones the corpus credits.
 
 One studio is often several Wikidata items — a TV or animation arm, a renamed item, a duplicate — so a
