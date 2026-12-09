@@ -1,37 +1,48 @@
-# Repository agent instructions
+# Contributing to den-spec
 
-## What deserves fixing
+den-spec holds the wire formats that Den's clients and services share: Markdown specifications in `wire/`, JSON
+schemas in `schemas/`, and test vectors in `vectors/`. The Apple TV app, Den Web, den-edge and the other Den
+services load the vectors in their own tests, so a change here changes what each of them must accept. `README.md`
+lists every format with the command that regenerates or validates its vectors.
 
-Den is a household app: one owner, a few family members, one Apple TV, a homelab box. There is no
-adversary inside the household, and diagnostics go to our own already-redacted log collector. Judge
-every finding against that, not against a bank.
+## Build and test
 
-**Worth fixing (and filing, if you can't fix it now):**
-- A person can hit it in normal use and sees something wrong, missing or stuck: wrong audio
-  language, skip-credits at the wrong time, no next episode, an empty row, a frozen overlay.
-- Data people care about is lost or wrong: watch progress, seen marks, watchlist, library.
-- A security hole reachable from the public internet (den-edge public names, public media listener).
-- Slowness a person can feel, with a measurement or a trace showing it.
-- A failing or flaky gate (`make verify`, Playwright, the dataset daily run).
+There is no build step. CI (`.github/workflows/contracts.yml`) runs:
 
-**Not worth an issue, a PR or a comment** — don't file these, don't fix them in passing:
-- Hypothetical failures of local storage: Keychain/SQLite/UserDefaults/filesystem refusing a write,
-  "verify by readback", "fail closed when unreadable", rollback-of-a-failed-rollback, quarantine.
-- Numeric edge cases nobody hits: overflow, saturation, non-finite values, exhausted clocks/epochs.
-- Races and "fence to the exact profile/authority" work without a reproduced user-visible symptom.
-- Removing identifiers from our own diagnostics.
-- Parity for its own sake. Platforms may differ internally; only a user-visible wrong result counts.
-- Localizing rare error or recovery copy, "qualify on hardware" chores, audit/tracker issues.
-- Performance "opportunities" without a measurement of a felt problem.
-- Bundle-size bookkeeping. Don't write size records into this file or into PRs.
+```
+npm ci --prefix tools
+node tools/playback-receipts-v2-size.mjs
+python3 -B tools/run_contract_tests.py
+```
 
-**How to work:**
-- Do the task you were given, then stop. Don't audit neighbouring code looking for more.
-- Note anything else you noticed in one line in your final report. File an issue only if it meets
-  the bar above; at most three per session, after searching for an existing one. Never file batches.
-- Smallest fix for the reported symptom, one PR per issue. A PR over ~400 changed lines, or one
-  touching more than one client, needs the owner's go-ahead first.
-- Don't leave draft PRs behind: finish it to mergeable or close it.
-- Fix the same bug on another client only when that client shows the same user-visible symptom.
-- Tests prove the symptom is fixed (E2E/integration preferred). Don't add tests for the cases in the
-  "not worth it" list.
+`run_contract_tests.py` runs every validator and its tests. To work on one format, run that format's validator
+directly, for example `python3 tools/validate_profiles.py`; the README names the validator beside each format.
+Needs Python 3 and Node 24.7 or later.
+
+A second CI job replays `vectors/library-v4.json` against a pinned revision of
+[den-core](https://github.com/oxyc/den-core) (`cargo test -p den-sync --test library_v4 den_spec_library_v4_vectors
+-- --exact` with `DEN_SPEC_DIR` set to this checkout), so a library-v4 change has to agree with the reference
+implementation.
+
+## Conventions
+
+- **A change to a released format is a new version file, never an edit.** Behavior that clients already rely on
+  stays as written in `wire/<name>-vN.md`; the change goes in `wire/<name>-v(N+1).md` with its own vectors. Fixing a
+  typo or an unclear sentence is fine. Changing what an implementation must do is not.
+- **Vectors are generated where the README says so.** Most are written by a script in `tools/`
+  (`node tools/<name>-vectors.mjs > vectors/<name>.json`); regenerate rather than hand-editing them, and commit the
+  output with the change that caused it. A few are written by hand (for example `vectors/merge-v2.json`) or by den-core,
+  and the README says which.
+- **Frozen vectors stay frozen.** `vectors/store-v1.*` and the other superseded store fixtures exist so readers that
+  still accept an old version have something to test against. Do not regenerate them.
+- **Each spec has a validator.** A new format brings a `tools/validate_<name>.py` with a `tools/test_<name>.py`
+  (`run_contract_tests.py` discovers `test_*.py` by filename), and is listed in the README with its regeneration and
+  validation commands.
+- **Specs are normative and testable.** State requirements precisely (what an implementation must accept, refuse and
+  preserve) and back each with a vector case, so that two independent implementations can be held to the same file.
+
+## Pull requests
+
+- One format per PR where possible, with the spec, schema, vectors and validator changed together.
+- Run `python3 -B tools/run_contract_tests.py` before pushing.
+- Do not put real keys, tokens or personal data in vectors; they use fixed, published test inputs.
