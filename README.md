@@ -146,6 +146,11 @@ tests, so a client that drifts from the spec fails its build rather than corrupt
   cargo test -p den-sync --test assistant write_assistant_vectors -- --ignored`.
 - [`wire/routes-v1.md`](wire/routes-v1.md): den-edge's table of every address for each service, and the rule
   every client applies to it — order, health check, and the home check before a plain LAN address.
+  [`wire/routes-v2.md`](wire/routes-v2.md) adds the `den` name (Hearth's combined install); the wire is unchanged.
+- [`wire/capabilities-v1.md`](wire/capabilities-v1.md) and
+  [`vectors/capabilities-v1.json`](vectors/capabilities-v1.json): the optional manifest field `denCapabilities`,
+  which says what a Den addon offers so clients stop deciding it from the manifest id, with the id rule kept for a
+  manifest without it. The vectors are written by hand; validate with `python3 tools/validate_capabilities.py`.
 - [`wire/atlas-api-v1.md`](wire/atlas-api-v1.md) (`atlas-api/1`): den-atlas's HTTP API — the Stremio routes, the
   dataset descriptor, `/index/*`, the billboard, airing, `/embed` and health — with its status codes, error codes,
   `X-Den-Degraded` values and prose guard. [`vectors/atlas-api-v1.json`](vectors/atlas-api-v1.json) is the

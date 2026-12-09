@@ -1,0 +1,89 @@
+{
+  "spec": "capabilities-v1",
+  "names": ["dataset", "playbackSessions", "readResources", "jobs", "activity", "trailers", "wakeController", "segmentScan"],
+  "legacyIds": {
+    "dataset": "com.den.atlas",
+    "playbackSessions": "com.den.hearth",
+    "readResources": "com.den.hearth",
+    "jobs": "com.den.hearth",
+    "activity": "com.den.hearth",
+    "trailers": "com.den.hearth",
+    "wakeController": "com.den.hearth",
+    "segmentScan": "com.den.hearth"
+  },
+  "emitters": {
+    "com.den.atlas": ["dataset"],
+    "com.den.hearth": ["playbackSessions", "readResources", "jobs", "activity", "trailers", "wakeController", "segmentScan"]
+  },
+  "cases": [
+    {
+      "name": "stock addon without the field supports nothing",
+      "manifest": {"id": "com.example.streams", "resources": ["stream"]},
+      "supports": []
+    },
+    {
+      "name": "atlas from before the field is judged by its id",
+      "manifest": {"id": "com.den.atlas", "resources": ["dataset", "catalog"]},
+      "supports": ["dataset"]
+    },
+    {
+      "name": "atlas with the field",
+      "manifest": {"id": "com.den.atlas", "resources": ["dataset", "catalog"], "denCapabilities": ["dataset"]},
+      "supports": ["dataset"]
+    },
+    {
+      "name": "hearth from before the field is judged by its id",
+      "manifest": {"id": "com.den.hearth", "resources": [{"name": "stream"}]},
+      "supports": ["playbackSessions", "readResources", "jobs", "activity", "trailers", "wakeController", "segmentScan"]
+    },
+    {
+      "name": "hearth with the field answers as its id did",
+      "manifest": {
+        "id": "com.den.hearth",
+        "resources": [{"name": "stream"}],
+        "denCapabilities": ["playbackSessions", "readResources", "jobs", "activity", "trailers", "wakeController", "segmentScan"]
+      },
+      "supports": ["playbackSessions", "readResources", "jobs", "activity", "trailers", "wakeController", "segmentScan"]
+    },
+    {
+      "name": "a present field decides alone, even against the id",
+      "manifest": {"id": "com.den.hearth", "resources": ["stream"], "denCapabilities": ["readResources"]},
+      "supports": ["readResources"]
+    },
+    {
+      "name": "an empty list supports nothing",
+      "manifest": {"id": "com.den.atlas", "resources": ["dataset"], "denCapabilities": []},
+      "supports": []
+    },
+    {
+      "name": "another id declaring a capability supports it",
+      "manifest": {"id": "org.example.dataset", "resources": ["dataset"], "denCapabilities": ["dataset"]},
+      "supports": ["dataset"]
+    },
+    {
+      "name": "unknown names are ignored and repeats count once",
+      "manifest": {"id": "com.example.next", "resources": ["meta"], "denCapabilities": ["trailers", "futureThing", "trailers"]},
+      "supports": ["trailers"]
+    },
+    {
+      "name": "a string is not a list: absent, so the id decides",
+      "manifest": {"id": "com.den.atlas", "resources": ["dataset"], "denCapabilities": "dataset"},
+      "supports": ["dataset"]
+    },
+    {
+      "name": "a list with a non-string element is absent, so the id decides",
+      "manifest": {"id": "com.den.hearth", "resources": ["stream"], "denCapabilities": ["jobs", 1]},
+      "supports": ["playbackSessions", "readResources", "jobs", "activity", "trailers", "wakeController", "segmentScan"]
+    },
+    {
+      "name": "null is absent",
+      "manifest": {"id": "com.example.streams", "resources": ["stream"], "denCapabilities": null},
+      "supports": []
+    },
+    {
+      "name": "an object is absent",
+      "manifest": {"id": "com.den.atlas", "resources": ["dataset"], "denCapabilities": {"dataset": true}},
+      "supports": ["dataset"]
+    }
+  ]
+}
