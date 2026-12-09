@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/oxyc/den-spec/schemas/atlas-api-v1.schema.json",
+  "title": "den-atlas HTTP API v1 envelopes",
+  "description": "The response envelopes every atlas-api/1 client handles (wire/atlas-api-v1.md), and the shape of the route table in vectors/atlas-api-v1.json. Field-level detail of each /index answer is atlas's own /index/schema.json.",
+  "$defs": {
+    "errorBody": {
+      "type": "object",
+      "required": ["error"],
+      "properties": {
+        "error": { "type": "string", "pattern": "^[a-z][a-z_]*$" },
+        "detail": { "type": "string" },
+        "class": { "enum": ["cpu", "body"] },
+        "pending": { "const": true },
+        "field": { "type": "string" },
+        "filter": { "type": "string", "pattern": "^/index/filter/(movie|series)/titles\\.json$" }
+      },
+      "additionalProperties": false
+    },
+    "healthBody": {
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": { "enum": ["ok", "degraded"] },
+        "reason": { "type": "string", "pattern": "^[a-z][a-z_]*$" },
+        "detail": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "descriptor": {
+      "type": "object",
+      "required": ["datasetVersion", "taxonomyVersion", "quantization"],
+      "properties": {
+        "datasetVersion": { "type": "string" },
+        "taxonomyVersion": { "type": "string" },
+        "embeddingModel": { "type": "string" },
+        "dims": { "type": "integer", "minimum": 1 },
+        "count": { "type": "integer", "minimum": 0 },
+        "quantization": { "type": "string" },
+        "embed": { "const": true },
+        "queries": { "const": true },
+        "signature": { "type": "string" }
+      },
+      "patternProperties": {
+        "Sha256$": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "route": {
+      "type": "object",
+      "required": ["method", "path", "gate", "statuses"],
+      "properties": {
+        "method": { "enum": ["GET", "HEAD", "POST"] },
+        "path": { "type": "string", "pattern": "^/" },
+        "gate": { "type": "string" },
+        "statuses": { "type": "array", "items": { "type": "integer", "minimum": 200, "maximum": 599 } },
+        "returns": {},
+        "query": { "type": "array", "items": { "type": "string" } },
+        "body": {},
+        "extras": { "type": "array", "items": { "type": "string" } },
+        "degraded": { "type": "array", "items": { "type": "string" } },
+        "alias": { "type": "string", "pattern": "^/" },
+        "inIndexSchema": { "const": false }
+      },
+      "additionalProperties": false
+    }
+  }
+}

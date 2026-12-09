@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "contract": "atlas-api/1",
+  "about": "den-atlas's routes as wire/atlas-api-v1.md fixes them: method, path template, the gate that turns the route on, the statuses a client must handle, and the answer's top-level keys. Path templates use {name} for a path parameter and an optional leading /{config}/ install segment applies to every route (§3). Checked by tools/validate_atlas_api.py.",
+  "gates": ["always", "INDEX_QUERIES", "TITLE_SEARCH", "TVMAZE", "EMBED", "METRICS_TOKEN"],
+  "routes": [
+    { "method": "GET", "path": "/", "gate": "always", "statuses": [200, 304], "body": "html" },
+    { "method": "GET", "path": "/configure", "gate": "always", "statuses": [200, 304], "body": "html" },
+    { "method": "GET", "path": "/health", "gate": "always", "statuses": [200], "returns": "healthBody" },
+    { "method": "GET", "path": "/ready", "gate": "always", "statuses": [200, 503], "returns": "healthBody" },
+    { "method": "GET", "path": "/manifest.json", "gate": "always", "statuses": [200, 304], "returns": ["id", "version", "name", "description", "resources", "types", "idPrefixes", "catalogs", "behaviorHints", "denAttribution"] },
+    { "method": "GET", "path": "/dataset.json", "gate": "always", "statuses": [200, 304, 503], "returns": "descriptor" },
+    { "method": "GET", "path": "/catalog/{type}/{id}.json", "gate": "always", "statuses": [200, 304, 400, 404, 503], "returns": ["metas"], "extras": ["skip", "country", "genre"], "degraded": ["stale_catalog"] },
+    { "method": "GET", "path": "/catalog/{type}/den-titles/search={q}.json", "gate": "TITLE_SEARCH", "statuses": [200, 304, 400, 404], "returns": ["metas"], "degraded": ["title_index_building"] },
+    { "method": "GET", "path": "/meta/{type}/{id}.json", "gate": "INDEX_QUERIES|TITLE_SEARCH", "statuses": [200, 304, 404, 503], "returns": ["meta"] },
+    { "method": "GET", "path": "/index/schema.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 503], "returns": ["routes"] },
+    { "method": "GET", "path": "/index/taxonomy.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 503], "returns": ["schema", "taxonomyVersion", "subgenres", "moods"] },
+    { "method": "GET", "path": "/index/query.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 500, 503], "query": ["q", "type", "skip", "limit", "year_min", "year_max", "language", "runtime_max", "broadcaster"], "returns": ["parse", "people", "hits", "total", "semantics", "coverage", "ignored"] },
+    { "method": "GET", "path": "/index/search.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 503], "query": ["q", "type"], "returns": ["titles", "mean", "sd"] },
+    { "method": "GET", "path": "/index/facets.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 500, 503], "query": ["q"], "returns": ["facet", "titles"] },
+    { "method": "GET", "path": "/index/row/{type}.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 500, 503], "alias": "/index/plot/{type}.json", "query": ["{axis}", "mood", "subgenre", "skip", "limit", "tilt.liked", "tilt.disliked", "tilt.era", "tilt.w.embedding", "tilt.w.dislike", "tilt.w.era", "tilt.w.square"], "returns": ["titles", "total", "coverage"] },
+    { "method": "GET", "path": "/index/rows/{type}/{family}/{label}.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 500, 503], "query": ["skip", "limit"], "returns": ["ids", "total", "coverage"] },
+    { "method": "GET", "path": "/index/similar/{type}/{tmdbId}.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 500, 503], "query": ["skip", "limit"], "returns": ["ids", "total", "mixed", "mixedTotal"] },
+    { "method": "GET", "path": "/index/suggest/{type}/{tmdbId}.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 500, 503], "query": ["skip", "limit"], "returns": ["mixed", "titles", "total"] },
+    { "method": "GET", "path": "/index/neighbours/{type}/{tmdbId}.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 500, 503], "query": ["k"], "returns": ["ids"] },
+    { "method": "GET", "path": "/index/franchise/{type}/{tmdbId}.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 500, 503], "returns": ["franchise", "seed", "members", "total"] },
+    { "method": "GET", "path": "/index/versions/{type}/{tmdbId}.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 500, 503], "returns": ["seed", "versions", "total"] },
+    { "method": "GET", "path": "/index/title/{type}/{tmdbId}.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 500, 503], "returns": ["type", "id", "indexed", "minimumAge", "maturityRatings"] },
+    { "method": "GET", "path": "/index/studios.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 500, 503], "returns": ["studios"] },
+    { "method": "GET", "path": "/index/studios/{type}/{tmdbId}.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 500, 503], "returns": ["studios"] },
+    { "method": "GET", "path": "/index/awards.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 500, 503], "returns": ["ceremonies"] },
+    { "method": "GET", "path": "/index/kids-home.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 500, 503], "returns": ["rows"], "inIndexSchema": false },
+    { "method": "GET", "path": "/index/filter/{scope}/counts.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 500, 503], "query": ["sel"], "returns": ["total", "kinds", "coverage", "ignored"], "degraded": ["filter_kinds_unavailable"] },
+    { "method": "GET", "path": "/index/filter/{scope}/titles.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 500, 503], "query": ["sel", "skip", "limit"], "returns": ["titles", "total", "order", "coverage", "ignored"], "degraded": ["filter_kinds_unavailable"] },
+    { "method": "GET", "path": "/index/filter/{scope}/values/{kind}.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 500, 503], "query": ["sel", "q", "limit"], "returns": ["kind", "mode", "values", "complete", "ignored"], "degraded": ["filter_kinds_unavailable"] },
+    { "method": "GET", "path": "/index/filter/{scope}/people.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 500, 503], "query": ["sel", "traits", "order", "skip", "limit"], "returns": ["people", "total", "order", "labels", "coverage", "ignored"], "degraded": ["filter_kinds_unavailable"] },
+    { "method": "GET", "path": "/index/filter/{scope}/people/counts.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 500, 503], "query": ["sel", "traits"], "returns": ["total", "traits", "traitCoverage", "coverage", "ignored"], "degraded": ["filter_kinds_unavailable"] },
+    { "method": "GET", "path": "/index/filter/{scope}/people/values/{trait}.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 500, 503], "query": ["sel", "traits", "q", "limit"], "returns": ["kind", "mode", "values", "complete", "denominator"], "degraded": ["filter_kinds_unavailable"] },
+    { "method": "POST", "path": "/index/labels.json", "gate": "INDEX_QUERIES", "statuses": [200, 400, 404, 408, 503], "body": ["titles"], "returns": ["labels"] },
+    { "method": "POST", "path": "/index/score.json", "gate": "INDEX_QUERIES", "statuses": [200, 400, 404, 408, 500, 503], "body": ["space", "liked", "disliked", "candidates"], "returns": ["space", "scores"] },
+    { "method": "POST", "path": "/index/suggest.json", "gate": "INDEX_QUERIES", "statuses": [200, 400, 404, 408, 500, 503], "body": ["seeds", "exclude", "limit"], "returns": ["perSeed", "pooled", "pooledMixed"] },
+    { "method": "POST", "path": "/recommend", "gate": "INDEX_QUERIES", "statuses": [200, 400, 404, 408, 500, 503], "body": ["surface", "service", "now", "services", "library", "owned", "hide", "candidates", "limit", "fresh", "maximumAge", "unknownRatings", "region", "kidAudience"], "returns": ["slides", "unjudged", "unjudgedCount", "libraryUnjudged", "pool", "facts", "scorer", "datasetVersion"] },
+    { "method": "GET", "path": "/recommend/{scope}.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 500, 503], "query": ["day", "skip", "fresh"], "returns": ["slides", "day", "scorer", "datasetVersion"] },
+    { "method": "GET", "path": "/airing/tv/{tmdbId}", "gate": "TVMAZE", "statuses": [200, 304, 404], "query": ["imdb"], "returns": ["source", "status", "service", "next", "previous", "upcoming", "seasonPremiere"] },
+    { "method": "POST", "path": "/airing", "gate": "TVMAZE", "statuses": [200, 400, 404, 408, 503], "body": ["series"], "returns": ["airing"] },
+    { "method": "POST", "path": "/embed", "gate": "always", "statuses": [200, 400, 408, 502, 503], "body": ["text"], "returns": ["vector", "dims", "model"] },
+    { "method": "GET", "path": "/metrics", "gate": "METRICS_TOKEN", "statuses": [200, 404], "body": "prometheus" },
+    { "method": "HEAD", "path": "/metrics", "gate": "METRICS_TOKEN", "statuses": [200, 404] }
+  ],
+  "policyParameters": ["maximumAge", "unknownRatings", "region", "kidAudience"],
+  "healthReasons": ["dataset_unavailable", "stale_catalog", "catalog_schema_suspect", "store_unusable", "facts_unusable", "rows_unusable", "votes_unusable", "votes_pending", "embed_unavailable"],
+  "readyFailsOn": ["dataset_unavailable", "facts_unusable", "store_unusable", "rows_unusable", "votes_unusable", "votes_pending", "embed_unavailable"],
+  "degradedHeaderValues": ["stale_catalog", "title_index_building", "filter_kinds_unavailable"],
+  "errors": [
+    { "error": "not_found", "status": 404 },
+    { "error": "method_not_allowed", "status": 405 },
+    { "error": "bad_request", "status": 400 },
+    { "error": "unknown_field", "status": 400 },
+    { "error": "body_timeout", "status": 408 },
+    { "error": "overloaded", "status": 503, "retryAfter": 1 },
+    { "error": "index_unavailable", "status": 503, "retryAfter": 30 },
+    { "error": "dataset_unavailable", "status": 503, "retryAfter": 30 },
+    { "error": "embed_unavailable", "status": 503 },
+    { "error": "embed_busy", "status": 503, "retryAfter": 2 },
+    { "error": "embed_upstream_failed", "status": 502 },
+    { "error": "index_failed", "status": 500 },
+    { "error": "search_failed", "status": 500 },
+    { "error": "unsafe_response", "status": 500 }
+  ],
+  "proseGuard": {
+    "prohibited": ["overview", "summary", "synopsis", "description", "plot", "plotsummary", "tagline", "storyline", "premise", "abstract", "blurb", "logline", "review"],
+    "exempt": ["/manifest.json", "/dataset.json"],
+    "cases": [
+      { "keys": ["title", "year"], "refused": false },
+      { "keys": ["Overview"], "refused": true },
+      { "keys": ["plot_summary"], "refused": true },
+      { "keys": ["Tag-Line"], "refused": true },
+      { "keys": ["plotFacets"], "refused": false },
+      { "keys": ["premiseTags"], "refused": false },
+      { "keys": ["reviews"], "refused": false }
+    ]
+  },
+  "examples": {
+    "errorBody": [
+      { "error": "not_found" },
+      { "error": "bad_request", "detail": "maximumAge must be an integer from 0 to 18" },
+      { "error": "overloaded", "class": "cpu", "detail": "Atlas is busy ranking; retry shortly" },
+      { "error": "unknown_field", "field": "country", "detail": "a row is built on moods, subgenres and plot facets; for facts use the filter", "filter": "/index/filter/movie/titles.json" },
+      { "error": "not_found", "pending": true }
+    ],
+    "healthBody": [
+      { "status": "ok" },
+      { "status": "degraded", "reason": "stale_catalog", "detail": "last JustWatch refresh failed; serving stale catalog" }
+    ],
+    "descriptor": [
+      { "datasetVersion": "ebe9ab936444", "taxonomyVersion": "t02", "embeddingModel": "bge-m3", "dims": 1024, "count": 37533, "quantization": "int8-symmetric-x127", "embed": true, "queries": true }
+    ]
+  }
+}
