@@ -146,6 +146,11 @@ tests, so a client that drifts from the spec fails its build rather than corrupt
   cargo test -p den-sync --test assistant write_assistant_vectors -- --ignored`.
 - [`wire/routes-v1.md`](wire/routes-v1.md): den-edge's table of every address for each service, and the rule
   every client applies to it — order, health check, and the home check before a plain LAN address.
+  [`wire/routes-v2.md`](wire/routes-v2.md) adds the `den` name (Hearth's combined install); the wire is unchanged.
+- [`wire/capabilities-v1.md`](wire/capabilities-v1.md) and
+  [`vectors/capabilities-v1.json`](vectors/capabilities-v1.json): the optional manifest field `denCapabilities`,
+  which says what a Den addon offers so clients stop deciding it from the manifest id, with the id rule kept for a
+  manifest without it. The vectors are written by hand; validate with `python3 tools/validate_capabilities.py`.
 - [`wire/store-v5.md`](wire/store-v5.md): the current single mmap'd artifact den-atlas serves from — every
   per-title signal and both vector matrices in one columnar file. Written by den-dataset, read by
   den-core's `den-store`. v5 adds sparse public-authority rating evidence for title details;
