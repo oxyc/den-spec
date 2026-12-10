@@ -29,7 +29,7 @@
     { "method": "GET", "path": "/index/studios.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 500, 503], "returns": ["studios"] },
     { "method": "GET", "path": "/index/studios/{type}/{tmdbId}.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 500, 503], "returns": ["studios"] },
     { "method": "GET", "path": "/index/awards.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 500, 503], "returns": ["ceremonies"] },
-    { "method": "GET", "path": "/index/kids-home.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 500, 503], "returns": ["rows"], "inIndexSchema": false },
+    { "method": "GET", "path": "/index/kids-home.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 500, 503], "returns": ["rows"] },
     { "method": "GET", "path": "/index/filter/{scope}/counts.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 500, 503], "query": ["sel"], "returns": ["total", "kinds", "coverage", "ignored"], "degraded": ["filter_kinds_unavailable"] },
     { "method": "GET", "path": "/index/filter/{scope}/titles.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 500, 503], "query": ["sel", "skip", "limit"], "returns": ["titles", "total", "order", "coverage", "ignored"], "degraded": ["filter_kinds_unavailable"] },
     { "method": "GET", "path": "/index/filter/{scope}/values/{kind}.json", "gate": "INDEX_QUERIES", "statuses": [200, 304, 400, 404, 500, 503], "query": ["sel", "q", "limit"], "returns": ["kind", "mode", "values", "complete", "ignored"], "degraded": ["filter_kinds_unavailable"] },
