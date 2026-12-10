@@ -13,8 +13,8 @@ with `python3 tools/validate_atlas_api.py`.
 The field-level detail of each `/index/*` answer is published by atlas itself at `GET /index/schema.json`
 (§5.2). This contract fixes what a client may rely on across atlas releases: the routes, their parameters, the
 status codes, the error bodies, the headers and the degraded reasons. Where `/index/schema.json` and this file
-disagree on a route's presence or parameters, that is a contract break to fix in one of them; the route table marks
-the one route atlas serves without listing it there (`/index/kids-home.json`) with `inIndexSchema: false`.
+disagree on a route's presence or parameters, that is a contract break to fix in one of them; a route atlas serves
+without listing it there is marked in the route table with `inIndexSchema: false`.
 `python3 tools/validate_atlas_api.py --schema <captured /index/schema.json>` lists the routes either side lacks.
 
 ## 1. Conventions
