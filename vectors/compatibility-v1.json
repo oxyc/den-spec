@@ -2,7 +2,7 @@
   "version": 1,
   "upstream": {"name":"Stremio Addon Protocol","repository":"https://github.com/Stremio/stremio-addon-sdk","revision":"796ca01c87496df18315e73aab30fa7d87227296","documents":["docs/protocol.md","docs/api/responses/manifest.md","docs/api/responses/meta.md","docs/api/responses/stream.md","docs/api/responses/subtitles.md","docs/api/responses/event_response.md"]},
   "fixtures": [
-    {"id":"stremio-standard-v1","version":1,"kind":"stremio","path":"vectors/stremio-compat-v1.json","subsets":["stremio-standard","read-resources","activity-events"],"evidence":"end-to-end","expected":{"addons":2,"routes":4,"events":2,"sourceForms":11}},
+    {"id":"stremio-standard-v1","version":2,"kind":"stremio","path":"vectors/stremio-compat-v1.json","subsets":["stremio-standard","read-resources","activity-events"],"evidence":"end-to-end","expected":{"addons":2,"routes":4,"events":2,"sourceForms":11,"denManifests":2}},
     {"id":"source-presentation-v1","version":1,"kind":"python","path":"tools/validate_source_presentation.py","subsets":["source-presentation","read-resources"],"evidence":"executable","expected":{"exitCode":0}},
     {"id":"content-identity-v1","version":1,"kind":"python","path":"tools/validate_content_identity.py","subsets":["identity","read-resources"],"evidence":"executable","expected":{"exitCode":0}},
     {"id":"playback-sessions-v1","version":1,"kind":"python","path":"tools/validate_playback_sessions.py","subsets":["playback"],"evidence":"executable","expected":{"exitCode":0}},
@@ -15,6 +15,7 @@
     {"feature":"catalog extras and addon-owned identities","status":"executable","evidence":["stremio-standard-v1","content-identity-v1","read-resources-v1"]},
     {"feature":"enabled player/library events","status":"executable","evidence":["stremio-standard-v1","activity-events-v1"]},
     {"feature":"unknown Den extensions ignored by a standard consumer","status":"tested","evidence":["stremio-standard-v1"]},
+    {"feature":"Den atlas and Hearth /den manifests read by a standard consumer","status":"tested","evidence":["stremio-standard-v1"]},
     {"feature":"resource.calendar-sync","status":"declared","evidence":["stremio-standard-v1"]},
     {"feature":"source.futureLocator","status":"declared","evidence":["stremio-standard-v1"]},
     {"feature":"source.externalUrl","status":"recognized","evidence":["stremio-standard-v1"]},

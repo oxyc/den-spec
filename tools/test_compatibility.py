@@ -25,6 +25,33 @@ class CompatibilityVectorsTests(unittest.TestCase):
         self.assertNotIn("denSource", projected["streams"][0])
         self.assertNotIn("denSourcePresentation", projected)
 
+    def test_den_manifests_reduce_to_the_pinned_standard_manifest(self):
+        vectors = json.loads((compat.ROOT / "vectors/stremio-compat-v1.json").read_text())
+        cases = {case["id"]: case for case in vectors["denManifests"]}
+        self.assertEqual(set(cases), {"den-atlas", "den-hearth"})
+        for case in cases.values():
+            projected = compat.standard_manifest(case["manifest"])
+            self.assertFalse(any(key.startswith("den") for key in projected))
+        atlas = compat.standard_manifest(cases["den-atlas"]["manifest"])
+        self.assertFalse(any({"heading", "denProviderId", "denProviderIds"} & set(catalog)
+                             for catalog in atlas["catalogs"]))
+        hearth = cases["den-hearth"]["manifest"]
+        self.assertEqual(hearth["id"], "com.den.hearth")
+        self.assertTrue(all(isinstance(item, dict) for item in hearth["resources"]))
+
+    def test_den_manifest_runner_refuses_drift(self):
+        vectors = json.loads((compat.ROOT / "vectors/stremio-compat-v1.json").read_text())
+        case = next(item for item in vectors["denManifests"] if item["id"] == "den-atlas")
+        no_description = json.loads(json.dumps(case))
+        del no_description["manifest"]["description"], no_description["standardExpected"]["description"]
+        unprefixed = json.loads(json.dumps(case))
+        unprefixed["manifest"]["atlasOnly"] = True
+        leaked = json.loads(json.dumps(case))
+        leaked["standardExpected"]["catalogs"][1]["denProviderId"] = 9001
+        for broken in (no_description, unprefixed, leaked):
+            with self.assertRaises(AssertionError):
+                compat.run_den_manifest(broken)
+
     def test_custom_identity_events_and_source_levels(self):
         actual, states = compat.run_stremio(compat.ROOT / "vectors/stremio-compat-v1.json")
         self.assertEqual(actual["events"], 2)
