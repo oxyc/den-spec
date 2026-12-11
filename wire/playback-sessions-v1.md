@@ -121,6 +121,36 @@ return `410 {"error":"preparation_closed","v":1}`.
 It may instead carry `preparationHandle`; then `contentRef` and `selection` are omitted and come from that
 preparation. The answer has a new stable `sessionId` and `receiptId`, plus the adopted handle and job.
 
+### Receiver intent
+
+Start and replace bodies may carry an optional `player` member:
+
+```json
+{"contentRef":"video-opaque","delivery":"lan","player":"airplay","requestId":"request-start-b","selection":{"mode":"automatic"},"v":1}
+```
+
+`airplay` or `cast` means a remote receiver (an AirPlay or Cast device), not the device that sent the request, will
+fetch and decode this session's delivery. The service MUST then prepare only a delivery that kind of receiver can
+play as delivered, or answer a neutral failure (§6); an automatic selection prefers a source the receiver can play,
+and an explicit selection the receiver cannot play as delivered is prepared another way or fails neutrally, never
+silently swapped for another source. `player` changes no identity, authorization, delivery kind or track intent, and
+is never echoed as a control field. Any other value is ignored exactly like an unknown member: the request behaves as
+if `player` were absent.
+
+`player` is session intent:
+
+- start sets it; a start without it (or with an ignored value) has none;
+- renew, session retry and track changes keep it and prepare under it;
+- a replace that names it sets it for the session, and a replace that omits it keeps the session's current intent;
+- a replacement that fails leaves the intent unchanged, as it leaves the rest of the session (§5);
+- nothing clears it within a session. A new session, such as the next episode, starts without it unless its own
+  start names it.
+
+A start that adopts a `preparationHandle` may carry `player`. The adopted preparation's existing delivery is not
+prepared again; the intent applies from the session's next renew, retry, replace or track change. A client that needs
+it from the first delivery starts immediately with `contentRef` and `selection`. As part of the request body, `player`
+takes part in idempotency (§3): replaying a start or replace with a different `player` is an idempotency conflict.
+
 An immediate start is not a second scheduler: it atomically creates the same durable preparation/job records the
 preparation endpoint would, adds session ownership, and returns their handle and id. Starting from an existing
 handle adds session ownership to that exact job. A durable preparation retains its original owner until separately
@@ -255,6 +285,6 @@ session's fixed receipt and content, not its replaceable source, job, URL or tra
 
 Clients and services replay the vectors. They cover explicit and automatic selection, immediate and durable
 preparation ownership, start/retry idempotency, source- and service-scoped failures, retry timing, renewal,
-replacement, close, stable track intent, sidecars, authorization, locale, continuity/receipt identity and the
-native/Web minimum-version decisions. A consumer passes only when its decisions equal every `expected` object;
+replacement, close, stable track intent, receiver intent, sidecars, authorization, locale, continuity/receipt identity
+and the native/Web minimum-version decisions. A consumer passes only when its decisions equal every `expected` object;
 display text may vary only in cases which explicitly provide localized alternatives.

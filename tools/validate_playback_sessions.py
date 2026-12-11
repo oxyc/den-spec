@@ -268,6 +268,58 @@ def validate_tracks(cases):
     assert any(len(labels) > 1 for labels in by_handle.values()), "fixtures must vary localized display text"
 
 
+RECEIVERS = {"airplay", "cast"}
+KEEPS_RECEIVER = {"renew", "retry", "select_tracks"}
+
+
+def receiver_member(request):
+    """`player` as session intent: a known receiver, or None for an absent or ignored value."""
+    value = request.get("player")
+    return value if value in RECEIVERS else None
+
+
+def receiver_after(current, step):
+    operation, request = step["operation"], step["request"]
+    if operation == "start":
+        return receiver_member(request)
+    if operation in KEEPS_RECEIVER:
+        assert "player" not in request, f"{operation} carries no receiver intent"
+        return current
+    if operation == "replace":
+        assert step["outcome"] in {"committed", "failed"}
+        if step["outcome"] == "failed":
+            return current
+        return receiver_member(request) or current
+    raise AssertionError(f"unknown receiver intent operation: {operation}")
+
+
+def validate_receiver_intent(cases):
+    names = [case["name"] for case in cases]
+    assert len(set(names)) == len(names), "receiver intent case names must be unique"
+    seen = {"airplay": False, "cast": False, "ignored": False, "failed": False, "adopted": False}
+    for case in cases:
+        current = None
+        for step in case["steps"]:
+            request, expected = step["request"], step["expected"]
+            assert request["v"] == 1 and request["requestId"] and request["interfaceLocale"]
+            if step["operation"] == "start":
+                if "preparationHandle" in request:
+                    assert "contentRef" not in request and "selection" not in request
+                    assert expected["deliveryPreparedAgain"] is False, case["name"]
+                    seen["adopted"] = True
+                else:
+                    assert request["contentRef"] and request["selection"]["mode"] in {"automatic", "explicit"}
+            if "player" in request and request["player"] not in RECEIVERS:
+                seen["ignored"] = True
+            if step.get("outcome") == "failed":
+                seen["failed"] = True
+            current = receiver_after(current, step)
+            assert expected["receiver"] == current, f"{case['name']}: {step['operation']}"
+            if current:
+                seen[current] = True
+    assert all(seen.values()), f"receiver intent fixtures must cover {sorted(k for k, v in seen.items() if not v)}"
+
+
 def main():
     vectors = json.loads(VECTORS.read_text())
     assert vectors["version"] == 1
@@ -279,6 +331,7 @@ def main():
         assert failure_decision(case) == case["expected"], case["name"]
     validate_operations(vectors["operationCases"])
     validate_tracks(vectors["trackCases"])
+    validate_receiver_intent(vectors["receiverIntentCases"])
 
     identities = {}
     walk_identities(vectors, identities)
@@ -291,7 +344,8 @@ def main():
         f"{len(vectors['authorizationCases'])} authorization, "
         f"{len(vectors['failureCases'])} failure, "
         f"{len(vectors['operationCases'])} operation, "
-        f"{len(vectors['trackCases'])} track cases"
+        f"{len(vectors['trackCases'])} track, "
+        f"{len(vectors['receiverIntentCases'])} receiver intent cases"
     )
     return 0
 

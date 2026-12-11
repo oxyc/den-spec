@@ -286,5 +286,55 @@
       "track": {"delivery": {"kind": "embedded"}, "handle": "sub-es", "label": "Spanish", "language": "es"},
       "expected": {"controlIdentity": "sub-es", "displayText": "Spanish", "urlIsIdentity": false}
     }
+  ],
+  "receiverIntentCases": [
+    {
+      "name": "start names AirPlay and every later control keeps it",
+      "steps": [
+        {"operation": "start", "request": {"contentRef": "video-opaque-4", "delivery": "lan", "interfaceLocale": "en-US", "player": "airplay", "requestId": "request-receiver-start-1", "selection": {"mode": "explicit", "sourceOptionId": "src_H7sm9wQ2"}, "v": 1}, "expected": {"receiver": "airplay"}},
+        {"operation": "renew", "request": {"interfaceLocale": "en-US", "requestId": "request-receiver-renew-1", "v": 1}, "expected": {"receiver": "airplay"}},
+        {"operation": "retry", "request": {"interfaceLocale": "en-US", "requestId": "request-receiver-retry-1", "v": 1}, "expected": {"receiver": "airplay"}},
+        {"operation": "select_tracks", "request": {"audio": "audio-en", "interfaceLocale": "en-US", "requestId": "request-receiver-tracks-1", "v": 1}, "expected": {"receiver": "airplay"}},
+        {"operation": "replace", "outcome": "committed", "request": {"delivery": "lan", "interfaceLocale": "en-US", "requestId": "request-receiver-replace-1", "selection": {"mode": "explicit", "sourceOptionId": "src_R4kP3"}, "v": 1}, "expected": {"receiver": "airplay"}}
+      ]
+    },
+    {
+      "name": "a replace that names a receiver sets it, and one that omits it keeps it",
+      "steps": [
+        {"operation": "start", "request": {"contentRef": "video-opaque-5", "delivery": "lan", "interfaceLocale": "en-US", "requestId": "request-receiver-start-2", "selection": {"mode": "automatic"}, "v": 1}, "expected": {"receiver": null}},
+        {"operation": "replace", "outcome": "committed", "request": {"delivery": "lan", "interfaceLocale": "en-US", "player": "airplay", "requestId": "request-receiver-replace-2", "selection": {"mode": "explicit", "sourceOptionId": "src_H7sm9wQ2"}, "v": 1}, "expected": {"receiver": "airplay"}},
+        {"operation": "replace", "outcome": "committed", "request": {"delivery": "lan", "interfaceLocale": "en-US", "player": "cast", "requestId": "request-receiver-replace-3", "selection": {"mode": "automatic"}, "v": 1}, "expected": {"receiver": "cast"}},
+        {"operation": "replace", "outcome": "committed", "request": {"delivery": "lan", "interfaceLocale": "en-US", "requestId": "request-receiver-replace-4", "selection": {"mode": "explicit", "sourceOptionId": "src_R4kP3"}, "v": 1}, "expected": {"receiver": "cast"}}
+      ]
+    },
+    {
+      "name": "a failed replacement leaves the intent unchanged",
+      "steps": [
+        {"operation": "start", "request": {"contentRef": "video-opaque-6", "delivery": "remote", "interfaceLocale": "en-US", "player": "airplay", "requestId": "request-receiver-start-3", "selection": {"mode": "automatic"}, "v": 1}, "expected": {"receiver": "airplay"}},
+        {"operation": "replace", "outcome": "failed", "request": {"delivery": "remote", "interfaceLocale": "en-US", "player": "cast", "requestId": "request-receiver-replace-5", "selection": {"mode": "explicit", "sourceOptionId": "src_R4kP3"}, "v": 1}, "expected": {"receiver": "airplay"}}
+      ]
+    },
+    {
+      "name": "an unknown value is ignored like an unknown member",
+      "steps": [
+        {"operation": "start", "request": {"contentRef": "video-opaque-7", "delivery": "lan", "interfaceLocale": "en-US", "player": "native", "requestId": "request-receiver-start-4", "selection": {"mode": "automatic"}, "v": 1}, "expected": {"receiver": null}},
+        {"operation": "replace", "outcome": "committed", "request": {"delivery": "lan", "interfaceLocale": "en-US", "player": "airplay", "requestId": "request-receiver-replace-6", "selection": {"mode": "automatic"}, "v": 1}, "expected": {"receiver": "airplay"}},
+        {"operation": "replace", "outcome": "committed", "request": {"delivery": "lan", "interfaceLocale": "en-US", "player": "television", "requestId": "request-receiver-replace-7", "selection": {"mode": "explicit", "sourceOptionId": "src_R4kP3"}, "v": 1}, "expected": {"receiver": "airplay"}}
+      ]
+    },
+    {
+      "name": "the next episode starts without the intent unless its start names it",
+      "steps": [
+        {"operation": "start", "request": {"contentRef": "video-opaque-8", "continuityId": "binge-8", "delivery": "lan", "interfaceLocale": "en-US", "requestId": "request-receiver-start-5", "selection": {"mode": "automatic"}, "v": 1}, "expected": {"receiver": null}},
+        {"operation": "start", "request": {"contentRef": "video-opaque-9", "continuityId": "binge-8", "delivery": "lan", "interfaceLocale": "en-US", "player": "airplay", "requestId": "request-receiver-start-6", "selection": {"mode": "automatic"}, "v": 1}, "expected": {"receiver": "airplay"}}
+      ]
+    },
+    {
+      "name": "a start that adopts a preparation keeps its delivery and applies the intent from the next control",
+      "steps": [
+        {"operation": "start", "request": {"continuityId": "binge-9", "delivery": "lan", "interfaceLocale": "en-US", "player": "airplay", "preparationHandle": "prep-9", "requestId": "request-receiver-start-7", "v": 1}, "expected": {"deliveryPreparedAgain": false, "receiver": "airplay"}},
+        {"operation": "renew", "request": {"interfaceLocale": "en-US", "requestId": "request-receiver-renew-2", "v": 1}, "expected": {"receiver": "airplay"}}
+      ]
+    }
   ]
 }
