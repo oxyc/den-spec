@@ -41,6 +41,15 @@ local id; and enabled player/library events. Its expected standard projections o
 `denIdentity`, `denVideo`, `denSourcePresentation`, `denSource` and `denTrack` while retaining the pinned standard
 fields.
 
+`denManifests` holds the manifests of Den's own addons as a stock client receives them: den-atlas's (region `auto`,
+labels loaded, title search on) and an installed Hearth `/den` install's (all three members, an install id). Their
+shapes follow the real manifest builders; every value is synthetic. Each case's `standardExpected` is the pinned
+standard projection: top-level fields of the pinned manifest format, resource objects as `{name, types, idPrefixes}`,
+catalogs as `{type, id, name, extra}` and extras as `{name, isRequired, options, optionsLimit}`. The runner checks
+that the projection matches, that it keeps every field the pinned format requires, and that it drops only top-level
+fields named `den…` (`denAttribution`, `denCapabilities`, `denInstallId`). Catalog-level Den fields (atlas's
+`heading`, `denProviderId`, `denProviderIds`) fall away in the catalog projection.
+
 The registry reuses the released source-presentation, content-identity, playback-session, Hearth-job,
 read-resource and activity-event fixtures. This keeps one authoritative expected result for each neutral contract
 and lets feature repositories select only their boundary.

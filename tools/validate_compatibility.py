@@ -23,6 +23,10 @@ MANIFEST_FIELDS = {"id", "version", "name", "description", "types", "idPrefixes"
 META_FIELDS = {"id", "type", "name", "genres", "poster", "posterShape", "background", "logo", "description", "releaseInfo", "director", "cast", "imdbRating", "released", "trailers", "links", "videos", "runtime", "language", "country", "awards", "website", "behaviorHints"}
 VIDEO_FIELDS = {"id", "title", "released", "thumbnail", "streams", "available", "episode", "season", "trailers", "overview", "startTime", "endTime", "runtime", "releaseInfo", "genres", "cast", "directors", "links", "ratings", "behaviorHints"}
 STREAM_FIELDS = SOURCE_FORMS | {"fileIdx", "fileMustInclude", "servers", "name", "title", "description", "subtitles", "sources", "behaviorHints"}
+MANIFEST_REQUIRED = {"id", "version", "name", "description", "resources", "types", "catalogs"}
+RESOURCE_FIELDS = {"name", "types", "idPrefixes"}
+CATALOG_FIELDS = {"type", "id", "name", "extra"}
+EXTRA_FIELDS = {"name", "isRequired", "options", "optionsLimit"}
 
 
 def keep(value, fields):
@@ -47,6 +51,31 @@ def standard_meta(value):
             videos.append(video)
         result["videos"] = videos
     return result
+
+
+def standard_manifest(value):
+    result = keep(value, MANIFEST_FIELDS)
+    result["resources"] = [item if isinstance(item, str) else keep(item, RESOURCE_FIELDS)
+                           for item in result["resources"]]
+    catalogs = []
+    for catalog in result["catalogs"]:
+        catalog = keep(catalog, CATALOG_FIELDS)
+        if "extra" in catalog:
+            catalog["extra"] = [keep(item, EXTRA_FIELDS) for item in catalog["extra"]]
+        catalogs.append(catalog)
+    result["catalogs"] = catalogs
+    return result
+
+
+def run_den_manifest(case):
+    manifest = case["manifest"]
+    projected = standard_manifest(manifest)
+    assert projected == case["standardExpected"], case["id"]
+    assert MANIFEST_REQUIRED <= set(projected), case["id"]
+    assert all(key.startswith("den") for key in set(manifest) - set(projected)), case["id"]
+    assert all(isinstance(item, str) or isinstance(item.get("name"), str) for item in projected["resources"])
+    assert all(isinstance(catalog.get(key), str) for catalog in projected["catalogs"]
+               for key in ("type", "id", "name")), case["id"]
 
 
 def standard_response(resource, value):
@@ -136,8 +165,11 @@ def run_stremio(path):
 
     for case in vectors["sourceForms"]:
         assert source_status(case, routes, raw_routes) == case["expectedStatus"], case["feature"]
+    for case in vectors["denManifests"]:
+        run_den_manifest(case)
     actual = {"addons": len(vectors["addons"]), "routes": len(full["routes"]),
-              "events": len(enabled), "sourceForms": len(vectors["sourceForms"])}
+              "events": len(enabled), "sourceForms": len(vectors["sourceForms"]),
+              "denManifests": len(vectors["denManifests"])}
     assert actual == vectors["expected"]
     return actual, {case["feature"]: case["expectedStatus"] for case in vectors["sourceForms"]}
 
