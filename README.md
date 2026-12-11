@@ -163,6 +163,11 @@ tests, so a client that drifts from the spec fails its build rather than corrupt
   `/index/filter` canonical URL cases (written by hand in den-atlas, copied here). Validate with
   `python3 tools/validate_atlas_api.py`; add `--schema <file>` to compare the table with a `/index/schema.json`
   captured from a running atlas.
+- [`wire/edge-api-v1.md`](wire/edge-api-v1.md) (`edge-api/1`): den-edge's client routes no other file covers —
+  `/config`, `/capabilities/profiles`, guests and grants with the `/<addon>/~<gid>` relay facade, the TMDB, ratings,
+  warnings, SkipDB and title-metadata proxies, and the diagnostics beacons — with their credentials, status codes,
+  error codes, cache headers and limits. [`vectors/edge-api-v1.json`](vectors/edge-api-v1.json) is the
+  machine-readable route table. Validate with `python3 tools/validate_edge_api.py`.
 - [`wire/store-v5.md`](wire/store-v5.md): the current single mmap'd artifact den-atlas serves from — every
   per-title signal and both vector matrices in one columnar file. Written by den-dataset, read by
   den-core's `den-store`. v5 adds sparse public-authority rating evidence for title details;
