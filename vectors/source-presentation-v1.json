@@ -6,10 +6,10 @@
       "name": "ready with separate display text and structured facts",
       "request": {"interfaceLocale": "en-US", "clientVersion": 1},
       "response": {"denSourcePresentation": {"version": 1, "minimumClientVersion": 1, "interfaceLocale": "en-US"}, "streams": [
-        {"name": "4K HDR", "description": "TorBox · 37 seeders", "title": "4K HDR\nTorBox · 37 seeders", "url": "https://media.invalid/expiring-a", "subtitles": [{"id": "sub-en", "lang": "en", "url": "https://media.invalid/sub-en.vtt"}], "behaviorHints": {"bingeGroup": "series:continuity-7"}, "denSource": {"sourceOptionId": "src_H7sm9wQ2", "readiness": "ready", "actions": ["play"], "media": {"container": "mkv", "videoCodec": "hevc", "audioCodecs": ["eac3"], "frameRate": {"numerator": 24000, "denominator": 1001}, "languages": ["en", "sv"], "sizeBytes": 12884901888}}}
+        {"name": "4K HDR", "description": "TorBox · Ready", "title": "4K HDR\nTorBox · Ready", "url": "https://media.invalid/expiring-a", "subtitles": [{"id": "sub-en", "lang": "en", "url": "https://media.invalid/sub-en.vtt"}], "behaviorHints": {"bingeGroup": "series:continuity-7"}, "denSource": {"sourceOptionId": "src_H7sm9wQ2", "readiness": "ready", "actions": ["play"], "media": {"container": "mkv", "videoCodec": "hevc", "audioCodecs": ["eac3"], "frameRate": {"numerator": 24000, "denominator": 1001}, "languages": ["en", "sv"], "sizeBytes": 12884901888}}}
       ]},
       "expected": [
-        {"readiness": "ready", "actions": ["play"], "display": {"name": "4K HDR", "description": "TorBox · 37 seeders"}, "stream": {"name": "4K HDR", "description": "TorBox · 37 seeders", "title": "4K HDR\nTorBox · 37 seeders", "url": "https://media.invalid/expiring-a", "subtitles": [{"id": "sub-en", "lang": "en", "url": "https://media.invalid/sub-en.vtt"}], "behaviorHints": {"bingeGroup": "series:continuity-7"}}, "media": {"container": "mkv", "videoCodec": "hevc", "audioCodecs": ["eac3"], "frameRate": {"numerator": 24000, "denominator": 1001}, "languages": ["en", "sv"], "sizeBytes": 12884901888}}
+        {"readiness": "ready", "actions": ["play"], "display": {"name": "4K HDR", "description": "TorBox · Ready"}, "stream": {"name": "4K HDR", "description": "TorBox · Ready", "title": "4K HDR\nTorBox · Ready", "url": "https://media.invalid/expiring-a", "subtitles": [{"id": "sub-en", "lang": "en", "url": "https://media.invalid/sub-en.vtt"}], "behaviorHints": {"bingeGroup": "series:continuity-7"}}, "media": {"container": "mkv", "videoCodec": "hevc", "audioCodecs": ["eac3"], "frameRate": {"numerator": 24000, "denominator": 1001}, "languages": ["en", "sv"], "sizeBytes": 12884901888}}
       ]
     },
     {
@@ -59,7 +59,7 @@
   "legacyTitle": {"stream": {"title": "1080p\nLegacy provider copy", "url": "https://media.invalid/legacy"}, "display": {"legacyTitle": "1080p\nLegacy provider copy"}},
   "presentationOnly": {
     "base": {"name": "4K", "description": "Available", "denSource": {"sourceOptionId": "src_H7sm9wQ2", "readiness": "ready", "actions": ["play"], "media": {"container": "mkv", "videoCodec": "hevc"}}},
-    "changed": {"name": "4K", "description": "TorBox · 37 seeders", "denSource": {"sourceOptionId": "src_H7sm9wQ2", "readiness": "ready", "actions": ["play"], "media": {"container": "mkv", "videoCodec": "hevc"}}}
+    "changed": {"name": "4K", "description": "TorBox · Ready", "denSource": {"sourceOptionId": "src_H7sm9wQ2", "readiness": "ready", "actions": ["play"], "media": {"container": "mkv", "videoCodec": "hevc"}}}
   },
   "upgradeRequired": {"requestClientVersion": 0, "error": {"error": "client_update_required", "version": 1, "minimumClientVersion": 1}}
 }

@@ -39,7 +39,7 @@ Each extended stream adds `denSource`:
 ```json
 {
   "name": "4K HDR",
-  "description": "TorBox · 37 seeders",
+  "description": "TorBox · Ready",
   "denSource": {
     "sourceOptionId": "src_H7sm9wQ2",
     "readiness": "ready",
