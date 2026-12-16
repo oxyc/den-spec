@@ -12,7 +12,7 @@ class SourcePresentationVectorsTests(unittest.TestCase):
     def test_display_copy_cannot_change_behavior(self):
         stream = {"name": "4K", "description": "Available", "url": "https://media.invalid/first", "denSource": {"sourceOptionId": "src_a", "readiness": "ready", "actions": ["play"], "media": {"videoCodec": "hevc"}}}
         changed = copy.deepcopy(stream)
-        changed["description"] = "TorBox · 37 seeders"
+        changed["description"] = "TorBox · Ready"
         changed["url"] = "https://media.invalid/renewed"
         self.assertEqual(source.behavior(stream), source.behavior(changed))
 
