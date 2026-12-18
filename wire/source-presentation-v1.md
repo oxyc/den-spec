@@ -43,6 +43,7 @@ Each extended stream adds `denSource`:
   "denSource": {
     "sourceOptionId": "src_H7sm9wQ2",
     "readiness": "ready",
+    "availability": "instant",
     "actions": ["play"],
     "media": {
       "container": "mkv",
@@ -60,7 +61,7 @@ Each extended stream adds `denSource`:
 refreshes while the same option exists and MUST NOT be derived from an expiring media URL. It expires when that
 option does. It is never a content/video id, `behaviorHints.bingeGroup` continuity id, playback-session id,
 preparation-job id, or media URL; those concepts keep their separately named fields and lifetimes. `denSource`
-contains exactly required `sourceOptionId` and `actions`, plus optional `readiness` and `media`.
+contains exactly required `sourceOptionId` and `actions`, plus optional `readiness`, `availability` and `media`.
 
 Readiness is neutral:
 
@@ -74,6 +75,29 @@ Readiness is neutral:
 `actions` is an array, contains no duplicates, and grants only the listed user-initiated action. Listing and
 refreshing are read-only: they do not play, prepare, create a session or job, or switch an account. In particular,
 unknown readiness never becomes ready and never starts preparation.
+
+`availability` is an optional, neutral tier saying how readily the option can be played. It lets a client show
+that one option is likelier or quicker to prepare than another without the producer exposing how it knows:
+
+| `availability` | Meaning |
+| --- | --- |
+| `instant` | Ready to play now: prepared or cached, or a link played as it is |
+| `strong` | Needs preparing; preparation is very likely to succeed and to be quick |
+| `fair` | Needs preparing; preparation is likely to succeed |
+| `weak` | Needs preparing; preparation may be slow or may not finish |
+| `unavailable` | Cannot be prepared now |
+
+When `availability` is present it agrees with readiness and actions:
+
+- `readiness: ready` has `availability: instant`, and `instant` appears only with `readiness: ready`.
+- `readiness: unavailable` without a `prepare` action has `availability: unavailable`.
+- `readiness: preparing`, or a `prepare` action, has `strong`, `fair` or `weak`, or `unavailable` when the
+  producer knows nothing can fetch the option.
+
+Absent `availability` means the producer did not report a tier; the client shows none and never infers one from
+readiness, display text or `media`. A client MUST treat a value it does not recognise exactly as absent, so later
+versions may add tiers without a version bump. Like readiness, the tier only describes the option: it grants no
+action, and a client never plays or prepares an option because of it.
 
 `media` keeps playback facts machine-readable. Its optional members are `container`, `videoCodec`, `audioCodecs`,
 rational `frameRate`, BCP-47 `languages`, and non-negative safe-integer `sizeBytes`; display text cannot override

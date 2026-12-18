@@ -42,6 +42,32 @@ class SourcePresentationVectorsTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "invalid_source_presentation"):
                 source.normalize({"denSource": {"sourceOptionId": "src_c", "readiness": "unknown", "actions": [action]}})
 
+    def test_unreported_availability_stays_absent(self):
+        normalized = source.normalize({"denSource": {"sourceOptionId": "src_e", "readiness": "ready", "actions": ["play"]}})
+        self.assertNotIn("availability", normalized)
+
+    def test_unknown_availability_is_read_as_absent(self):
+        normalized = source.normalize({"denSource": {"sourceOptionId": "src_f", "readiness": "ready", "availability": "glacial", "actions": ["play"]}})
+        self.assertNotIn("availability", normalized)
+        self.assertEqual((normalized["readiness"], normalized["actions"]), ("ready", ["play"]))
+
+    def test_availability_agrees_with_readiness_and_actions(self):
+        consistent = [
+            ("ready", ["play"], "instant"),
+            ("preparing", [], "strong"),
+            ("preparing", [], "unavailable"),
+            ("unavailable", ["prepare"], "fair"),
+            ("unavailable", ["prepare"], "weak"),
+            ("unavailable", [], "unavailable"),
+            ("unknown", [], "weak"),
+        ]
+        for readiness, actions, availability in consistent:
+            extension = {"sourceOptionId": "src_g", "readiness": readiness, "availability": availability, "actions": actions}
+            self.assertEqual(source.normalize({"denSource": extension})["availability"], availability)
+        for extension in json.loads(source.VECTORS.read_text())["inconsistentAvailability"]:
+            with self.assertRaisesRegex(ValueError, "invalid_source_presentation"):
+                source.normalize({"denSource": extension})
+
     def test_other_identity_kinds_are_not_source_fields(self):
         for field in ("contentId", "videoId", "sessionId", "jobId", "bingeGroup", "url"):
             with self.assertRaisesRegex(ValueError, "invalid_source_presentation"):
