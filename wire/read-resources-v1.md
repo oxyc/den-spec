@@ -125,8 +125,8 @@ When `denSource` is present, its `sourceOptionId`, readiness, `availability`, ac
 exactly (an `availability` value the projector does not recognise is passed through, not dropped); preparing,
 unavailable, or unknown never silently becomes ready/play. When both `name` and `description` are absent, legacy
 `title` is retained verbatim as `legacyTitle`, as required by source-presentation-v1. For an ordinary stock stream
-without `denSource`, Hearth assigns the opaque option id; an invocable media locator projects as ready/play with no
-`availability`, while supported size, country, subtitle and binge hints keep their neutral structured form.
+without `denSource`, Hearth assigns the opaque option id; an invocable media locator projects as ready/play, while
+supported size, country, subtitle and binge hints keep their neutral structured form.
 
 An upstream HTTPS `externalUrl` is never a source or playable media. It becomes
 `{"kind":"external","label":<display text>,"url":<https URL>}` in `externalActions`, requiring an explicit open.
