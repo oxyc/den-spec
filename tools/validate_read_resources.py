@@ -143,6 +143,7 @@ def project_sources(authority, raw_streams, assigned):
             if key in stream: source[key] = stream[key]
         if "name" not in stream and "description" not in stream and "title" in stream:
             source["legacyTitle"] = stream["title"]
+        if extension and "availability" in extension: source["availability"] = extension["availability"]
         if extension and "media" in extension: source["media"] = extension["media"]
         hints = stream.get("behaviorHints", {})
         if "videoSize" in hints: source["media"] = {**source.get("media", {}), "sizeBytes":hints["videoSize"]}

@@ -89,7 +89,7 @@ tests, so a client that drifts from the spec fails its build rather than corrupt
   readable during migration. Validate them with `python3 tools/validate_headings.py`.
 - [`wire/source-presentation-v1.md`](wire/source-presentation-v1.md) and
   [`vectors/source-presentation-v1.json`](vectors/source-presentation-v1.json): provider-neutral source-list copy,
-  readiness, actions and structured media facts carried as additive Stremio output. Validate them with
+  readiness, availability tier, actions and structured media facts carried as additive Stremio output. Validate them with
   `python3 tools/validate_source_presentation.py`.
 - [`wire/read-resources-v1.md`](wire/read-resources-v1.md) and
   [`vectors/read-resources-v1.json`](vectors/read-resources-v1.json): configured addon capabilities, catalogs,
