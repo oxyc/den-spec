@@ -116,12 +116,13 @@ are not assigned client meaning.
 ## 5. Sources, external actions, and subtitles
 
 A stream answer becomes ordered `sources` plus ordered `externalActions`. A source uses source-presentation-v1's
-opaque `sourceOptionId`, independent display `name`/`description`, readiness, allowed actions, structured media,
-subtitles, country restrictions and opaque binge continuity. Upstream URL, YouTube, torrent, archive, proxy and
-header details stay behind Hearth and are consumed through playback-sessions-v1. Standard `nzbUrl`, `rarUrls`,
+opaque `sourceOptionId`, independent display `name`/`description`, readiness, availability, allowed actions,
+structured media, subtitles, country restrictions and opaque binge continuity. Upstream URL, YouTube, torrent,
+archive, proxy and header details stay behind Hearth and are consumed through playback-sessions-v1. Standard `nzbUrl`, `rarUrls`,
 `zipUrls`, `7zipUrls`, `tgzUrls`, and `tarUrls` locators are invocable media locators just like `url`, `ytId`, and
 `infoHash`; they project as ready/play when no `denSource` overrides readiness. They are not client identities.
-When `denSource` is present, its `sourceOptionId`, readiness, actions and media are preserved exactly; preparing,
+When `denSource` is present, its `sourceOptionId`, readiness, `availability`, actions and media are preserved
+exactly (an `availability` value the projector does not recognise is passed through, not dropped); preparing,
 unavailable, or unknown never silently becomes ready/play. When both `name` and `description` are absent, legacy
 `title` is retained verbatim as `legacyTitle`, as required by source-presentation-v1. For an ordinary stock stream
 without `denSource`, Hearth assigns the opaque option id; an invocable media locator projects as ready/play, while

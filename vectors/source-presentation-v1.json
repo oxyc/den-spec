@@ -6,20 +6,20 @@
       "name": "ready with separate display text and structured facts",
       "request": {"interfaceLocale": "en-US", "clientVersion": 1},
       "response": {"denSourcePresentation": {"version": 1, "minimumClientVersion": 1, "interfaceLocale": "en-US"}, "streams": [
-        {"name": "4K HDR", "description": "TorBox · 37 seeders", "title": "4K HDR\nTorBox · 37 seeders", "url": "https://media.invalid/expiring-a", "subtitles": [{"id": "sub-en", "lang": "en", "url": "https://media.invalid/sub-en.vtt"}], "behaviorHints": {"bingeGroup": "series:continuity-7"}, "denSource": {"sourceOptionId": "src_H7sm9wQ2", "readiness": "ready", "actions": ["play"], "media": {"container": "mkv", "videoCodec": "hevc", "audioCodecs": ["eac3"], "frameRate": {"numerator": 24000, "denominator": 1001}, "languages": ["en", "sv"], "sizeBytes": 12884901888}}}
+        {"name": "4K HDR", "description": "TorBox · Ready", "title": "4K HDR\nTorBox · Ready", "url": "https://media.invalid/expiring-a", "subtitles": [{"id": "sub-en", "lang": "en", "url": "https://media.invalid/sub-en.vtt"}], "behaviorHints": {"bingeGroup": "series:continuity-7"}, "denSource": {"sourceOptionId": "src_H7sm9wQ2", "readiness": "ready", "availability": "instant", "actions": ["play"], "media": {"container": "mkv", "videoCodec": "hevc", "audioCodecs": ["eac3"], "frameRate": {"numerator": 24000, "denominator": 1001}, "languages": ["en", "sv"], "sizeBytes": 12884901888}}}
       ]},
       "expected": [
-        {"readiness": "ready", "actions": ["play"], "display": {"name": "4K HDR", "description": "TorBox · 37 seeders"}, "stream": {"name": "4K HDR", "description": "TorBox · 37 seeders", "title": "4K HDR\nTorBox · 37 seeders", "url": "https://media.invalid/expiring-a", "subtitles": [{"id": "sub-en", "lang": "en", "url": "https://media.invalid/sub-en.vtt"}], "behaviorHints": {"bingeGroup": "series:continuity-7"}}, "media": {"container": "mkv", "videoCodec": "hevc", "audioCodecs": ["eac3"], "frameRate": {"numerator": 24000, "denominator": 1001}, "languages": ["en", "sv"], "sizeBytes": 12884901888}}
+        {"readiness": "ready", "actions": ["play"], "availability": "instant", "display": {"name": "4K HDR", "description": "TorBox · Ready"}, "stream": {"name": "4K HDR", "description": "TorBox · Ready", "title": "4K HDR\nTorBox · Ready", "url": "https://media.invalid/expiring-a", "subtitles": [{"id": "sub-en", "lang": "en", "url": "https://media.invalid/sub-en.vtt"}], "behaviorHints": {"bingeGroup": "series:continuity-7"}}, "media": {"container": "mkv", "videoCodec": "hevc", "audioCodecs": ["eac3"], "frameRate": {"numerator": 24000, "denominator": 1001}, "languages": ["en", "sv"], "sizeBytes": 12884901888}}
       ]
     },
     {
       "name": "preparing localized in Swedish",
       "request": {"interfaceLocale": "sv-SE", "clientVersion": 3},
       "response": {"denSourcePresentation": {"version": 1, "minimumClientVersion": 1, "interfaceLocale": "sv-SE"}, "streams": [
-        {"name": "1080p", "description": "Förbereder källan", "denSource": {"sourceOptionId": "src_R4kP3", "readiness": "preparing", "actions": [], "media": {"container": "mp4", "videoCodec": "h264", "audioCodecs": ["aac"], "frameRate": {"numerator": 25, "denominator": 1}, "languages": ["sv"], "sizeBytes": 4294967296}}}
+        {"name": "1080p", "description": "Förbereder källan", "denSource": {"sourceOptionId": "src_R4kP3", "readiness": "preparing", "availability": "strong", "actions": [], "media": {"container": "mp4", "videoCodec": "h264", "audioCodecs": ["aac"], "frameRate": {"numerator": 25, "denominator": 1}, "languages": ["sv"], "sizeBytes": 4294967296}}}
       ]},
       "expected": [
-        {"readiness": "preparing", "actions": [], "display": {"name": "1080p", "description": "Förbereder källan"}, "stream": {"name": "1080p", "description": "Förbereder källan"}, "media": {"container": "mp4", "videoCodec": "h264", "audioCodecs": ["aac"], "frameRate": {"numerator": 25, "denominator": 1}, "languages": ["sv"], "sizeBytes": 4294967296}}
+        {"readiness": "preparing", "actions": [], "availability": "strong", "display": {"name": "1080p", "description": "Förbereder källan"}, "stream": {"name": "1080p", "description": "Förbereder källan"}, "media": {"container": "mp4", "videoCodec": "h264", "audioCodecs": ["aac"], "frameRate": {"numerator": 25, "denominator": 1}, "languages": ["sv"], "sizeBytes": 4294967296}}
       ]
     },
     {
@@ -30,6 +30,22 @@
       ]},
       "expected": [
         {"readiness": "unavailable", "actions": ["prepare"], "display": {"name": "1080p", "description": "Not available yet"}, "stream": {"name": "1080p", "description": "Not available yet"}}
+      ]
+    },
+    {
+      "name": "availability tiers beside readiness, with an unknown future tier read as absent",
+      "request": {"interfaceLocale": "en-US", "clientVersion": 1},
+      "response": {"denSourcePresentation": {"version": 1, "minimumClientVersion": 1, "interfaceLocale": "en-US"}, "streams": [
+        {"name": "2160p", "description": "Not available yet", "denSource": {"sourceOptionId": "src_T1fa", "readiness": "unavailable", "availability": "fair", "actions": ["prepare"]}},
+        {"name": "1080p", "description": "Not available yet", "denSource": {"sourceOptionId": "src_T2we", "readiness": "unavailable", "availability": "weak", "actions": ["prepare"]}},
+        {"name": "720p", "description": "Not available yet", "denSource": {"sourceOptionId": "src_T3un", "readiness": "unavailable", "availability": "unavailable", "actions": []}},
+        {"name": "480p", "description": "Not available yet", "denSource": {"sourceOptionId": "src_T4fu", "readiness": "unavailable", "availability": "lukewarm", "actions": ["prepare"]}}
+      ]},
+      "expected": [
+        {"readiness": "unavailable", "actions": ["prepare"], "availability": "fair", "display": {"name": "2160p", "description": "Not available yet"}, "stream": {"name": "2160p", "description": "Not available yet"}},
+        {"readiness": "unavailable", "actions": ["prepare"], "availability": "weak", "display": {"name": "1080p", "description": "Not available yet"}, "stream": {"name": "1080p", "description": "Not available yet"}},
+        {"readiness": "unavailable", "actions": [], "availability": "unavailable", "display": {"name": "720p", "description": "Not available yet"}, "stream": {"name": "720p", "description": "Not available yet"}},
+        {"readiness": "unavailable", "actions": ["prepare"], "display": {"name": "480p", "description": "Not available yet"}, "stream": {"name": "480p", "description": "Not available yet"}}
       ]
     },
     {
@@ -56,10 +72,18 @@
     }
   ],
   "unreportedReadiness": {"sourceOptionId": "src_N0r9", "actions": []},
+  "inconsistentAvailability": [
+    {"sourceOptionId": "src_X1", "readiness": "ready", "availability": "strong", "actions": ["play"]},
+    {"sourceOptionId": "src_X2", "readiness": "preparing", "availability": "instant", "actions": []},
+    {"sourceOptionId": "src_X3", "readiness": "unknown", "availability": "instant", "actions": []},
+    {"sourceOptionId": "src_X4", "readiness": "unavailable", "availability": "weak", "actions": []},
+    {"sourceOptionId": "src_X5", "readiness": "unavailable", "availability": "instant", "actions": ["prepare"]},
+    {"sourceOptionId": "src_X6", "readiness": "ready", "availability": 3, "actions": ["play"]}
+  ],
   "legacyTitle": {"stream": {"title": "1080p\nLegacy provider copy", "url": "https://media.invalid/legacy"}, "display": {"legacyTitle": "1080p\nLegacy provider copy"}},
   "presentationOnly": {
     "base": {"name": "4K", "description": "Available", "denSource": {"sourceOptionId": "src_H7sm9wQ2", "readiness": "ready", "actions": ["play"], "media": {"container": "mkv", "videoCodec": "hevc"}}},
-    "changed": {"name": "4K", "description": "TorBox · 37 seeders", "denSource": {"sourceOptionId": "src_H7sm9wQ2", "readiness": "ready", "actions": ["play"], "media": {"container": "mkv", "videoCodec": "hevc"}}}
+    "changed": {"name": "4K", "description": "TorBox · Ready", "denSource": {"sourceOptionId": "src_H7sm9wQ2", "readiness": "ready", "actions": ["play"], "media": {"container": "mkv", "videoCodec": "hevc"}}}
   },
   "upgradeRequired": {"requestClientVersion": 0, "error": {"error": "client_update_required", "version": 1, "minimumClientVersion": 1}}
 }

@@ -176,7 +176,8 @@ ticket  = base64url( nonce (24) ‖ XChaCha20-Poly1305(K_play, nonce, aad = "", 
 K_play  = HKDF-SHA256(salt = none, ikm = a sealing private key, info, 32 bytes)
 info    = "den-hearth/den-addon/play/v1"   (Den addon)   |   "den-scout/play/v1"   (standalone Scout)
 payload = JSON: h (info-hash) or u (direct link), f, s, e, d ([service, token] per account), x (expiry, unix
-          seconds), i (install id), p (epoch), scope, z (release size in bytes), rt, tt
+          seconds), i (install id), p (epoch), scope, z (release size in bytes), rt, tt, sd (seeders the
+          indexer listed, absent when it listed none)
 ```
 
 One `K_play` is derived per keyring key; tickets are minted with the current key and opened with any. A ticket
@@ -186,6 +187,18 @@ authenticates or it is refused; the payload is never readable to its holder.
 |---|---|
 | `GET <base>/p/<ticket>` | Resolves the release through the install's account: a redirect (`302`) to the media, or the same answers the stream route's play gives. |
 | `DELETE <base>/p/<ticket>` | Cancels the add the ticket names, on stores that support it. `?op=reannounce` reannounces it instead. |
+
+A viewer's play does not wait on a download that cannot finish. `GET <base>/p/<ticket>` answers the release's `dead`
+answer, `404 {"error": "dead_link"}`, so the client moves to the next source, as soon as the debrid reports the
+fetch:
+
+- `failed`; or `stalled` with an empty swarm (seeds and peers known and 0); or
+- at 0% with no rate and seeds known and 0, when the ticket's `sd` is 0, or at least 15 seconds after Scout first
+  answered that release's play with a `202`.
+
+A healthy torrent that reports 0 seeds for its first moments keeps the `202` until then. The debrid's download is
+left running, and `?probe=1`, `?prefetch=1` and a service's own read keep the `202`, so a library download's stall
+clock (library-v4 `download_status`) is unchanged.
 
 Refusals, `Cache-Control: no-store`:
 

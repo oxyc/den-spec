@@ -9,6 +9,8 @@ SAFE = 9_007_199_254_740_991
 LOCALE = re.compile(r"^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$")
 READINESS = {"ready", "preparing", "unavailable", "unknown"}
 ALLOWED = {"ready": {"play"}, "preparing": set(), "unavailable": {"prepare"}, "unknown": set()}
+AVAILABILITY = {"instant", "strong", "fair", "weak", "unavailable"}
+PREPARABLE = {"strong", "fair", "weak", "unavailable"}
 
 
 def fail():
@@ -44,6 +46,12 @@ def validate_media(media):
         if any(type(rate[k]) is not int or not 1 <= rate[k] <= SAFE for k in rate): fail()
 
 
+def validate_availability(readiness, actions, availability):
+    if (readiness == "ready") != (availability == "instant"): fail()
+    if readiness == "unavailable" and "prepare" not in actions and availability != "unavailable": fail()
+    if (readiness == "preparing" or "prepare" in actions) and availability not in PREPARABLE: fail()
+
+
 def normalize(stream):
     if not isinstance(stream, dict): fail()
     standard_stream = {key: value for key, value in stream.items() if key != "denSource"}
@@ -51,13 +59,19 @@ def normalize(stream):
     if "denSource" not in stream:
         return result
     extension = stream["denSource"]
-    if not isinstance(extension, dict) or not {"sourceOptionId", "actions"} <= set(extension) <= {"sourceOptionId", "readiness", "actions", "media"}: fail()
+    if not isinstance(extension, dict) or not {"sourceOptionId", "actions"} <= set(extension) <= {"sourceOptionId", "readiness", "availability", "actions", "media"}: fail()
     if not text(extension["sourceOptionId"]): fail()
     readiness = extension.get("readiness", "unknown")
     actions = extension["actions"]
     if readiness not in READINESS or not isinstance(actions, list) or not all(isinstance(action, str) for action in actions): fail()
     if len(actions) != len(set(actions)): fail()
     if not set(actions) <= ALLOWED[readiness]: fail()
+    if "availability" in extension and not text(extension["availability"]): fail()
+    # A tier this version does not know is read as no tier, so later versions can add one without a bump.
+    availability = extension.get("availability") if extension.get("availability") in AVAILABILITY else None
+    if availability is not None:
+        validate_availability(readiness, actions, availability)
+        result["availability"] = availability
     if "media" in extension:
         validate_media(extension["media"])
         result["media"] = extension["media"]
@@ -67,7 +81,7 @@ def normalize(stream):
 
 def behavior(stream):
     extension = stream["denSource"]
-    return {k: extension[k] for k in ("sourceOptionId", "readiness", "actions", "media") if k in extension}
+    return {k: extension[k] for k in ("sourceOptionId", "readiness", "availability", "actions", "media") if k in extension}
 
 
 def main():
@@ -82,6 +96,12 @@ def main():
         assert request["clientVersion"] >= minimum, case["name"]
         assert [normalize(stream) for stream in response["streams"]] == case["expected"], case["name"]
     assert normalize({"denSource": vectors["unreportedReadiness"]}) == {"readiness": "unknown", "actions": [], "display": {}, "stream": {}}
+    for extension in vectors["inconsistentAvailability"]:
+        try:
+            normalize({"denSource": extension})
+        except ValueError:
+            continue
+        raise AssertionError(f"inconsistent availability accepted: {extension['sourceOptionId']}")
     legacy = vectors["legacyTitle"]
     assert presentation(legacy["stream"]) == legacy["display"]
     pair = vectors["presentationOnly"]

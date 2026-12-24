@@ -59,7 +59,7 @@
       "target": "session",
       "interfaceLocale": "en-US",
       "now": 1796200000000,
-      "failure": {"code": "temporarily_unavailable", "displayText": "TorBox · 37 seeders is still warming up.", "retryAt": 1796200015000, "scope": "source"},
+      "failure": {"code": "temporarily_unavailable", "displayText": "TorBox is still warming up.", "retryAt": 1796200015000, "scope": "source"},
       "grants": ["close", "replace", "retry"],
       "expected": {"allowedActions": ["close", "replace"], "retryAllowedAt": 1796200015000, "structuredProvider": false}
     },
