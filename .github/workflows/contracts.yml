@@ -41,16 +41,20 @@ jobs:
           ref: 77e0fb6576fc2ffe4e45c544c5a967ccc507caba
           path: den-core
       - name: Record contract revisions
+        id: revisions
         run: |
           echo "den-spec=$(git rev-parse HEAD)"
-          echo "den-core=$(git -C den-core rev-parse HEAD)"
+          den_core=$(git -C den-core rev-parse HEAD)
+          echo "den-core=$den_core"
+          echo "den-core=$den_core" >> "$GITHUB_OUTPUT"
       - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87
         with:
           toolchain: 1.95.0
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: den-core
-          shared-key: spec-library-v4-replay
+          shared-key: spec-library-v4-replay-${{ steps.revisions.outputs.den-core }}
+          cache-workspace-crates: true
       - name: Replay the proposed vectors
         run: >-
           cargo test --locked --manifest-path den-core/Cargo.toml
